@@ -29,6 +29,7 @@ import HRMessages from './pages/hr/HRMessages'; // Import HR notification broadc
 // REMOVED HRAttendance import - attendance system completely removed in Phase 8.
 import HRScores from './pages/hr/HRScores'; // Import HR grades registry database page.
 import HRStatistics from './pages/hr/HRStatistics'; // Import HR dynamic analytical statistics charts portal.
+import HRUserManagement from './pages/hr/HRUserManagement'; // Import HR user management page for banning and deleting users.
 
 // Import Supervisor role dashboards.
 import SupervisorDashboard from './pages/supervisor/SupervisorDashboard'; // Import Supervisors evaluation hub interface.
@@ -64,6 +65,7 @@ function App() { // Begin main App module definition block.
           { /* REMOVED /hr/attendance route - attendance system completely removed in Phase 8 */ }
           <Route path="/hr/scores" element={<ProtectedRoute allowedRoles={['hr']}><HRScores /></ProtectedRoute>} /> { /* Load student grades database summary table */ }
           <Route path="/hr/statistics" element={<ProtectedRoute allowedRoles={['hr']}><HRStatistics /></ProtectedRoute>} /> { /* Load visual statistics graphics pages panels */ }
+          <Route path="/hr/users" element={<ProtectedRoute allowedRoles={['hr']}><HRUserManagement /></ProtectedRoute>} /> { /* Load HR user management for banning and deleting users */ }
           <Route path="/hr/settings" element={<ProtectedRoute allowedRoles={['hr']}><Settings /></ProtectedRoute>} /> { /* Load HR settings account management page */ }
 
           { /* Supervisors portals endpoints secured behind multiple departmental leadership roles validation checks. */ }

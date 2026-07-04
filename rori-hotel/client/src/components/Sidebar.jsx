@@ -49,7 +49,9 @@ const Sidebar = ({ role, user, isMobileMenuOpen, setIsMobileMenuOpen }) => {
       { to: '/hr/statistics', label: 'Statistics' }, // Map Statistics review boards.
       // Link 6: Access feedback summaries collected from students.
       { to: '/hr/dashboard', label: 'Student Feedback' }, // Map Feedbacks page path.
-      // Link 7: Settings page for account management.
+      // Link 7: User Management - ban and delete users.
+      { to: '/hr/users', label: 'User Management' }, // Map User Management page path.
+      // Link 8: Settings page for account management.
       { to: '/hr/settings', label: 'Settings' } // Map Settings configuration path.
     ]; // Complete HR link arrays details.
   } // Terminate HR role block.

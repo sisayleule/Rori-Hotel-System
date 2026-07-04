@@ -28,6 +28,23 @@ const userSchema = new mongoose.Schema( // Define the schema of fields for our U
       type: Boolean, // Boolean value true means locked, false means unlocked.
       default: false // Default to unlocked when user is created so they can upload their first photo.
     }, // Close properties for photoLocked.
+    isBanned: { // Specify whether the user account is banned by HR - when true the user cannot log in.
+      type: Boolean, // Boolean value true means banned, false means active.
+      default: false // Default to active (not banned) when user is created.
+    }, // Close properties for isBanned.
+    bannedAt: { // Timestamp when user was banned - null if never banned.
+      type: Date, // Store as date timestamp.
+      default: null // Default to null for active users.
+    }, // Close properties for bannedAt.
+    bannedBy: { // HR user ID who banned this account - null if never banned.
+      type: mongoose.Schema.Types.ObjectId, // Reference to User model.
+      ref: 'User', // Reference User collection.
+      default: null // Default to null for active users.
+    }, // Close properties for bannedBy.
+    banReason: { // Reason why user was banned - null if never banned.
+      type: String, // Store as text string.
+      default: null // Default to null for active users.
+    }, // Close properties for banReason.
     notifications: { // Specify notification preferences object to store user's toggle settings for various alerts.
       type: { // Define nested object structure with individual boolean fields for each notification type.
         emailNotifications: { type: Boolean, default: true }, // Toggle for receiving email notifications for important updates.

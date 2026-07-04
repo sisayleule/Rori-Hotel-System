@@ -271,8 +271,19 @@ router.post('/login', async (req, res) => { // Declaring post route middleware.
     // Assess user record availability presence.
     if (!userAccount) { // Case where matching account is missing.
       // Respond stating user doesn't exist on server directory logs.
-      return res.status(404).json({ message: "no account found with this email" }); // Send 44 error status.
+      return res.status(404).json({ message: "no account found with this email" }); // Send 404 error status.
     } // End account match conditional checkout.
+
+    // Check if user account is banned - prevent banned users from logging in.
+    if (userAccount.isBanned) { // Check ban status flag.
+      console.warn(`Banned user attempted login: ${email}`); // Log banned login attempt.
+      return res.status(403).json({ // Return forbidden status.
+        message: "Your account has been banned. Please contact HR for more information.", // User-friendly message.
+        banned: true, // Flag for frontend to show ban notice.
+        bannedAt: userAccount.bannedAt, // When account was banned.
+        banReason: userAccount.banReason // Reason for ban.
+      }); // Close response.
+    } // End ban check.
 
     // Confirm that the userAccount has a password field
     if (!userAccount.password) {

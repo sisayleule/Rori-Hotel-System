@@ -3,7 +3,9 @@
 const express = require('express'); // Import express framework to create router for handling HTTP requests.
 const router = express.Router(); // Create a new Express router instance to define route handlers.
 const { protect } = require('../middleware/authMiddleware'); // Import protect middleware to secure routes with JWT authentication.
+const { requireRole } = require('../middleware/roleMiddleware'); // Import requireRole middleware to restrict routes to specific roles like HR.
 const User = require('../models/User'); // Import User model to query and update user documents in MongoDB.
+const Student = require('../models/Student'); // Import Student model for deleting student applications when user is deleted.
 const bcrypt = require('bcryptjs'); // Import bcryptjs library for hashing and comparing passwords securely.
 const multer = require('multer'); // Import multer middleware for handling multipart/form-data file uploads.
 const { storage } = require('../config/cloudinary'); // Import Cloudinary storage configuration for uploading profile photos to cloud.
@@ -256,5 +258,204 @@ router.put('/unlock-photo', protect, async (req, res) => { // Define PUT route w
     return res.status(500).json({ message: 'Server error unlocking photo' }); // Return 500 server error.
   } // End try-catch block.
 }); // Close PUT /unlock-photo route.
+
+// ==================== HR-ONLY ROUTES FOR USER MANAGEMENT ====================
+
+// POST route at /ban/:userId — HR can ban any user account (student, supervisor).
+router.post('/ban/:userId', protect, requireRole('hr'), async (req, res) => { // Define POST route with HR-only access.
+  try { // Start error handling block.
+    const { userId } = req.params; // Get user ID from URL parameters.
+    const { reason } = req.body; // Get ban reason from request body.
+    const hrId = req.user.id || req.user.userId; // Get HR user ID from token.
+    
+    // Validate ban reason is provided.
+    if (!reason || reason.trim() === '') { // Check if reason is missing.
+      return res.status(400).json({ message: 'Ban reason is required' }); // Return validation error.
+    } // End validation.
+    
+    // Find user to ban.
+    const userToBan = await User.findById(userId); // Query user by ID.
+    if (!userToBan) { // Check if user exists.
+      return res.status(404).json({ message: 'User not found' }); // Return not found error.
+    } // End check.
+    
+    // Prevent HR from banning themselves.
+    if (userToBan._id.toString() === hrId) { // Check if trying to ban self.
+      return res.status(400).json({ message: 'You cannot ban yourself' }); // Return error.
+    } // End self-ban check.
+    
+    // Prevent banning other HR users.
+    if (userToBan.role === 'hr') { // Check if target is HR.
+      return res.status(403).json({ message: 'You cannot ban other HR users' }); // Return forbidden error.
+    } // End HR protection.
+    
+    // Check if user is already banned.
+    if (userToBan.isBanned) { // Check ban status.
+      return res.status(400).json({ message: 'User is already banned' }); // Return error.
+    } // End already banned check.
+    
+    // Ban the user.
+    userToBan.isBanned = true; // Set banned flag.
+    userToBan.bannedAt = new Date(); // Set ban timestamp.
+    userToBan.bannedBy = hrId; // Record who banned the user.
+    userToBan.banReason = reason.trim(); // Store ban reason.
+    await userToBan.save(); // Save updated user.
+    
+    // Send notification to banned user.
+    await createNotification(
+      userToBan._id, // Send to banned user.
+      'Account Banned', // Notification title.
+      `Your account has been banned. Reason: ${reason}`, // Message with reason.
+      null, // No link.
+      'ban' // Notification type.
+    ); // Close notification.
+    
+    console.log(`[User Ban] User ${userToBan.email} banned by HR ${hrId}. Reason: ${reason}`); // Log ban action.
+    
+    return res.status(200).json({ // Return success.
+      message: 'User banned successfully', // Success message.
+      user: { // Return updated user info.
+        _id: userToBan._id,
+        fullName: userToBan.fullName,
+        email: userToBan.email,
+        role: userToBan.role,
+        isBanned: userToBan.isBanned,
+        bannedAt: userToBan.bannedAt,
+        banReason: userToBan.banReason
+      }
+    });
+  } catch (error) { // Catch errors.
+    console.error('[User Ban] Error:', error.message); // Log error.
+    return res.status(500).json({ message: 'Server error banning user' }); // Return server error.
+  } // End try-catch.
+}); // Close POST /ban/:userId route.
+
+// POST route at /unban/:userId — HR can unban a banned user account.
+router.post('/unban/:userId', protect, requireRole('hr'), async (req, res) => { // Define POST route with HR-only access.
+  try { // Start error handling block.
+    const { userId } = req.params; // Get user ID from URL parameters.
+    const hrId = req.user.id || req.user.userId; // Get HR user ID from token.
+    
+    // Find user to unban.
+    const userToUnban = await User.findById(userId); // Query user by ID.
+    if (!userToUnban) { // Check if user exists.
+      return res.status(404).json({ message: 'User not found' }); // Return not found error.
+    } // End check.
+    
+    // Check if user is actually banned.
+    if (!userToUnban.isBanned) { // Check ban status.
+      return res.status(400).json({ message: 'User is not banned' }); // Return error.
+    } // End not banned check.
+    
+    // Unban the user.
+    userToUnban.isBanned = false; // Remove banned flag.
+    userToUnban.bannedAt = null; // Clear ban timestamp.
+    userToUnban.bannedBy = null; // Clear who banned.
+    userToUnban.banReason = null; // Clear ban reason.
+    await userToUnban.save(); // Save updated user.
+    
+    // Send notification to unbanned user.
+    await createNotification(
+      userToUnban._id, // Send to unbanned user.
+      'Account Unbanned', // Notification title.
+      'Your account has been unbanned. You can now log in again.', // Message.
+      null, // No link.
+      'unban' // Notification type.
+    ); // Close notification.
+    
+    console.log(`[User Unban] User ${userToUnban.email} unbanned by HR ${hrId}`); // Log unban action.
+    
+    return res.status(200).json({ // Return success.
+      message: 'User unbanned successfully', // Success message.
+      user: { // Return updated user info.
+        _id: userToUnban._id,
+        fullName: userToUnban.fullName,
+        email: userToUnban.email,
+        role: userToUnban.role,
+        isBanned: userToUnban.isBanned
+      }
+    });
+  } catch (error) { // Catch errors.
+    console.error('[User Unban] Error:', error.message); // Log error.
+    return res.status(500).json({ message: 'Server error unbanning user' }); // Return server error.
+  } // End try-catch.
+}); // Close POST /unban/:userId route.
+
+// DELETE route at /:userId — HR can permanently delete any user account (student, supervisor).
+router.delete('/:userId', protect, requireRole('hr'), async (req, res) => { // Define DELETE route with HR-only access.
+  try { // Start error handling block.
+    const { userId } = req.params; // Get user ID from URL parameters.
+    const hrId = req.user.id || req.user.userId; // Get HR user ID from token.
+    
+    // Find user to delete.
+    const userToDelete = await User.findById(userId); // Query user by ID.
+    if (!userToDelete) { // Check if user exists.
+      return res.status(404).json({ message: 'User not found' }); // Return not found error.
+    } // End check.
+    
+    // Prevent HR from deleting themselves.
+    if (userToDelete._id.toString() === hrId) { // Check if trying to delete self.
+      return res.status(400).json({ message: 'You cannot delete yourself' }); // Return error.
+    } // End self-delete check.
+    
+    // Prevent deleting other HR users.
+    if (userToDelete.role === 'hr') { // Check if target is HR.
+      return res.status(403).json({ message: 'You cannot delete other HR users' }); // Return forbidden error.
+    } // End HR protection.
+    
+    // If user is a student, also delete their student application.
+    if (userToDelete.role === 'student') { // Check if user is student.
+      await Student.deleteMany({ userId: userToDelete._id }); // Delete all student applications for this user.
+      console.log(`[User Delete] Deleted student applications for user ${userToDelete.email}`); // Log deletion.
+    } // End student cleanup.
+    
+    // Delete the user account.
+    await User.findByIdAndDelete(userId); // Permanently delete user from database.
+    
+    console.log(`[User Delete] User ${userToDelete.email} (${userToDelete.role}) deleted by HR ${hrId}`); // Log deletion action.
+    
+    return res.status(200).json({ // Return success.
+      message: 'User deleted successfully', // Success message.
+      deletedUser: { // Return deleted user info.
+        _id: userToDelete._id,
+        fullName: userToDelete.fullName,
+        email: userToDelete.email,
+        role: userToDelete.role
+      }
+    });
+  } catch (error) { // Catch errors.
+    console.error('[User Delete] Error:', error.message); // Log error.
+    return res.status(500).json({ message: 'Server error deleting user' }); // Return server error.
+  } // End try-catch.
+}); // Close DELETE /:userId route.
+
+// GET route at /all — HR can view all users (students and supervisors) with ban status.
+router.get('/all', protect, requireRole('hr'), async (req, res) => { // Define GET route with HR-only access.
+  try { // Start error handling block.
+    // Find all users except HR users, sort by creation date.
+    const allUsers = await User.find({ 
+      role: { $ne: 'hr' } // Exclude HR users from list.
+    }).select('-password').sort({ createdAt: -1 }); // Exclude password, sort newest first.
+    
+    // Get student details for users with student role.
+    const usersWithDetails = await Promise.all(allUsers.map(async (user) => { // Map through users.
+      const userObj = user.toObject(); // Convert to plain object.
+      if (user.role === 'student') { // If user is student.
+        const student = await Student.findOne({ userId: user._id }); // Find student application.
+        userObj.studentDetails = student || null; // Add student details or null.
+      } // End student check.
+      return userObj; // Return user object with details.
+    })); // End map.
+    
+    return res.status(200).json({ // Return success.
+      message: 'Users retrieved successfully', // Success message.
+      users: usersWithDetails, // Return all users with details.
+      count: usersWithDetails.length // Return total count.
+    });
+  } catch (error) { // Catch errors.
+    console.error('[Get All Users] Error:', error.message); // Log error.
+    return res.status(500).json({ message: 'Server error retrieving users' }); // Return server error.
+  } // End try-catch.
+}); // Close GET /all route.
 
 module.exports = router; // Export router to be registered in main server file.
