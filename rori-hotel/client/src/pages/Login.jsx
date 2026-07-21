@@ -35,6 +35,8 @@ const Login = () => { // Construct the main stateless functional component decla
         navigate('/hr/dashboard'); // Shift router context address paths over to HR operations central dashboards.
       } else if (data.role && data.role.includes('supervisor')) { // Evaluate general string search matching for supervisor personnel roles.
         navigate('/supervisor/dashboard'); // Relocate supervisor session paths cleanly to departmental cockpit portals.
+      } else if (data.role === 'college_manager') { // Match role properties to detect college manager staff logins - Phase 1 temporary redirect.
+        navigate('/student/dashboard'); // TEMPORARY: Redirect to student dashboard for Phase 1 - will be changed to /college-manager/dashboard in Phase 4.
       } // Terminate identity checking conditional route redirects structures.
     } catch (err) { // Capture and bind active transaction issues or credentials exceptions.
       const message = err.response && err.response.data && (err.response.data.message || err.response.data.error) ? (err.response.data.message || err.response.data.error) : 'login failed please try again'; // Pick available server message parameters or trigger default fallbacks.
