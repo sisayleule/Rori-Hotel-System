@@ -90,6 +90,7 @@ router.post('/register', authLimiter, handleUpload, async (req, res) => { // Dec
     const studentIdNumber = req.body.studentIdNumber || ''; // Grab optional registrar university ID with empty string fallback.
     const departmentPreference = req.body.departmentPreference || ''; // Grab optional department string value with empty string fallback.
     const phoneNumberValue = req.body.phoneNumber || ''; // Extract optional phone number with empty string fallback.
+    const collegeName = req.body.collegeName || ''; // Grab optional college name selected by student during registration with empty string fallback.
     
     // Confirm that only the essential fields (name, email, password) are provided - all other fields are optional.
     if (!fullName || !email || !password) { // Validate presence of only critical fields.
@@ -210,11 +211,31 @@ router.post('/register', authLimiter, handleUpload, async (req, res) => { // Dec
       idDocument: '', // Initialize fallback path for unrequired documents registry.
       internshipLetter: internshipLetterPathValue, // Bind optional verification letter Cloudinary URL or empty string.
       status: 'pending', // Initialize standard application routing review status tags.
-      phoneNumber: phoneNumberValue // Bind optional newly added phone number parameter or empty string.
+      phoneNumber: phoneNumberValue, // Bind optional newly added phone number parameter or empty string.
+      collegeName: collegeName // Bind optional college name selected by student during registration or empty string.
     }); // Save mapping structures parameters.
     console.log('Student profile saved to database with ID:', newStudentProfile._id); // Log successful student creation.
     console.log('Student saved with profilePhoto:', newStudentProfile.profilePhoto); // Log saved profile photo URL for verification.
     console.log('Student saved with internshipLetter:', newStudentProfile.internshipLetter); // Log saved internship letter URL for verification.
+    console.log('Student saved with collegeName:', newStudentProfile.collegeName); // Log saved college name for verification.
+    
+    // AUTO-LINK STUDENT TO COLLEGE MANAGER — If student selected a college, find matching college manager and link them automatically.
+    if (collegeName) { // Check if student provided a college name during registration.
+      console.log('Attempting to link student to college manager for college:', collegeName); // Log linking attempt.
+      // Query User collection to find college_manager account whose collegeName matches student's collegeName.
+      const matchingCollegeManager = await User.findOne({ // Search for college manager.
+        role: 'college_manager', // Filter by role to ensure we only get college manager accounts.
+        collegeName: collegeName // Filter by collegeName to match student's selected college.
+      }); // Close query.
+      // If matching college manager account exists, link student to that manager.
+      if (matchingCollegeManager) { // Check if we found a matching college manager.
+        newStudentProfile.collegeManagerId = matchingCollegeManager._id; // Set student's collegeManagerId to the found manager's ID.
+        await newStudentProfile.save(); // Save updated student record with linked college manager.
+        console.log('Student successfully linked to college manager:', matchingCollegeManager.email); // Log successful linking.
+      } else { // No matching college manager found for this college name.
+        console.log('No college manager found for college:', collegeName); // Log that no manager was found.
+      } // Close college manager check.
+    } // Close collegeName check.
 
     // Notify all HR administrators of this event - wrapped in try-catch so it never blocks registration.
     try { // Start notification error handling.

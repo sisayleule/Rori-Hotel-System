@@ -18,13 +18,25 @@ const studentSchema = new mongoose.Schema( // Instantiate schema for our Student
     departmentPreference: { // Specify department preference choices - renamed to Primary Department Interest for informational purposes only, actual rotation managed by HR.
       type: String, // String format to match chosen department name.
       required: false, // Making this field optional so registration never fails due to missing department preference.
-      enum: ['Front Office', 'Housekeeping', 'Kitchen', 'F&B Service'] // Restrict to these exact hotel department names when provided.
+      validate: { // Use custom validator instead of enum to allow empty string.
+        validator: function(value) { // Define validation function.
+          // Allow empty string or any of the valid department names.
+          return !value || value === '' || ['Front Office', 'Housekeeping', 'Kitchen', 'F&B Service'].includes(value); // Return true if value is empty or valid department.
+        }, // Close validator function.
+        message: props => `${props.value} is not a valid department preference` // Custom error message.
+      } // Close validate configuration.
     }, // Close properties for departmentPreference.
     // NEW ROTATION SYSTEM FIELDS — Students now rotate through all 4 departments instead of being assigned to just one department.
     currentDepartment: { // The department the student is currently working in right now, set and updated by HR when approving or moving rotations.
       type: String, // String value holding current active department name.
       required: false, // Optional because it gets set only after HR approves the application.
-      enum: ['Front Office', 'Housekeeping', 'Kitchen', 'F&B Service'] // Limit to valid department names matching rotation options.
+      validate: { // Use custom validator instead of enum to allow empty string.
+        validator: function(value) { // Define validation function.
+          // Allow empty string or any of the valid department names.
+          return !value || value === '' || ['Front Office', 'Housekeeping', 'Kitchen', 'F&B Service'].includes(value); // Return true if value is empty or valid department.
+        }, // Close validator function.
+        message: props => `${props.value} is not a valid current department` // Custom error message.
+      } // Close validate configuration.
     }, // Close properties for currentDepartment.
     completedDepartments: { // Array list of all departments the student has already finished working in during their internship rotation.
       type: [String], // Array of strings where each string is a department name that was completed.
@@ -67,7 +79,34 @@ const studentSchema = new mongoose.Schema( // Instantiate schema for our Student
     isApprovedForGrading: { // Boolean to lock supervisor score submissions until approved by HR.
       type: Boolean,
       default: false
-    }
+    },
+    // COLLEGE MANAGER SYSTEM FIELDS — These 4 fields implement the college approval workflow for student results.
+    collegeName: { // Stores the name of the college the student belongs to - set during registration when student selects their college.
+      type: String, // String value holding college name like Hawassa Polytechnic College or Selam College or Other.
+      default: '', // Default to empty string if student does not select a college during registration.
+      required: false // This is optional because not all students may be from the 2 partner colleges.
+      // Examples of valid values: Hawassa Polytechnic College, Selam College, Other, or empty string.
+    }, // Close properties for collegeName.
+    collegeManagerId: { // Stores the ObjectId of the college manager account that manages this student - automatically set during registration.
+      type: mongoose.Schema.Types.ObjectId, // MongoDB ObjectId reference type linking to User collection.
+      ref: 'User', // Reference pointing to the User model where college manager accounts are stored.
+      default: null // Default to null when no matching college manager is found during registration or if student has no college.
+      // This field is automatically populated by finding the college manager whose collegeName matches the student collegeName.
+      // If no matching manager exists (for example if student selected Other) this remains null.
+    }, // Close properties for collegeManagerId.
+    resultPublishedByCollege: { // Key field controlling student result visibility - when false student cannot see result even if HR published it.
+      type: Boolean, // Boolean flag where false means result is hidden from student and true means student can see result.
+      default: false // Default to false so student cannot see result until college manager explicitly publishes it to them.
+      // This becomes true only when the college manager reviews the result and clicks Publish to Student button.
+      // After this becomes true the student can finally see their final internship result on their dashboard.
+      // This is the critical gate that implements the college approval workflow requirement.
+    }, // Close properties for resultPublishedByCollege.
+    collegePublishedAt: { // Stores the exact date and time when college manager published the result to the student - for audit trail.
+      type: Date, // Date object storing the precise timestamp of when publication happened.
+      default: null // Default to null because result has not been published by college yet at creation time.
+      // This field is set automatically to current date and time when resultPublishedByCollege changes from false to true.
+      // Useful for tracking and showing student when their result was released by their college.
+    } // Close properties for collegePublishedAt.
   }, // Close details mapping object.
   { // Open schema timestamp settings configuration object.
     timestamps: true // Track the precise registration and update date-time logs dynamically.

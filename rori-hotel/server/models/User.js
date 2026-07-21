@@ -18,8 +18,14 @@ const userSchema = new mongoose.Schema( // Define the schema of fields for our U
     role: { // Specify properties for the user permission access role in the system.
       type: String, // The role must be stored as a string.
       required: true, // This is a mandatory field.
-      enum: ['student', 'hr', 'supervisor_fo', 'supervisor_hk', 'supervisor_kt', 'supervisor_fb'] // Limit role to these exact allowed values.
+      enum: ['student', 'hr', 'supervisor_fo', 'supervisor_hk', 'supervisor_kt', 'supervisor_fb', 'college_manager'] // Limit role to these exact allowed values - added college_manager for college manager accounts.
     }, // Close properties for role.
+    collegeName: { // Specify properties for the college name field used only for college_manager role users.
+      type: String, // The college name must be stored as a string.
+      default: '' // Default to empty string for all users - only filled for college_manager role users.
+      // This field stores the college this manager belongs to for college_manager role users - examples are Hawassa Polytechnic College or Selam College.
+      // For all other roles (student, hr, supervisors) this field remains empty and is not used.
+    }, // Close properties for collegeName.
     profilePhoto: { // Specify properties for the user's avatar.
       type: String,
       required: false
