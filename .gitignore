@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+# Credentials and sensitive documentation files
+*CREDENTIALS*.md
+*_CREDENTIALS.md
