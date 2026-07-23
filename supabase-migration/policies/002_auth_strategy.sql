@@ -1,0 +1,122 @@
+-- ============================================================================
+-- PHASE 2 STEP 2: AUTHENTICATION STRATEGY EXPLANATION
+-- ============================================================================
+-- This file documents the authentication and user linking strategy.
+-- NO SQL commands are executed in this file - it's pure documentation.
+-- ============================================================================
+
+-- ============================================================================
+-- SUPABASE AUTH ARCHITECTURE
+-- ============================================================================
+-- Supabase Auth uses TWO separate user tables:
+-- 1. auth.users (Supabase's internal authentication table, managed by Supabase)
+--    - Stores email, encrypted password, auth tokens, email confirmation, etc.
+--    - Uses UUID as primary key (auth.users.id)
+--    - This is where auth.uid() function gets the current user's ID from
+--    - We don't directly control this table - Supabase manages it
+--
+-- 2. public.users (OUR application's user profile table, created in Phase 1)
+--    - Stores full_name, role, profile_photo, ban status, etc.
+--    - Uses UUID as primary key (public.users.id)
+--    - This is our application data that we fully control
+--    - Created in Phase 1 file 002_users_table.sql
+
+-- ============================================================================
+-- THE LINKING STRATEGY
+-- ============================================================================
+-- To connect these two tables, we use a 1:1 UUID linking strategy:
+-- 
+-- For each user in our system:
+-- 1. An entry exists in auth.users with UUID = X
+-- 2. An entry exists in public.users with id = X (SAME UUID)
+-- 3. This creates a 1:1 link between auth and profile data
+-- 
+-- Example:
+-- auth.users:     { id: '123e4567-e89b-12d3-a456-426614174000', email: 'student@example.com', ... }
+-- public.users:   { id: '123e4567-e89b-12d3-a456-426614174000', full_name: 'John Doe', role: 'student', ... }
+--                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^  SAME UUID
+-- 
+-- With this linking:
+-- - auth.uid() returns the current authenticated user's UUID
+-- - We can query public.users WHERE id = auth.uid() to get their profile/role
+-- - RLS policies can check auth.uid() against public.users.id directly
+
+-- ============================================================================
+-- WHEN DOES THIS LINKING HAPPEN?
+-- ============================================================================
+-- PHASE 2 (current): We write RLS policies ASSUMING this linking already exists
+--                    The policies reference auth.uid() and compare it to public.users.id
+--                    These policies will work correctly once the linking is established
+-- 
+-- PHASE 3 (next):    Data migration script will:
+--                    1. Read each user from MongoDB backup
+--                    2. Create an auth.users entry in Supabase (get back a UUID)
+--                    3. Create a public.users entry with id = that same UUID
+--                    4. This establishes the 1:1 link for each migrated user
+-- 
+-- PHASE 4:           New Express routes will use Supabase Auth for login
+--                    When user logs in, Supabase returns auth.uid()
+--                    Routes query public.users WHERE id = auth.uid() to get role/profile
+
+-- ============================================================================
+-- WHY THIS APPROACH?
+-- ============================================================================
+-- 1. SECURITY: Supabase Auth is battle-tested and handles password hashing,
+--              JWT tokens, email verification, password reset, etc. automatically
+-- 
+-- 2. RLS POLICIES: Using auth.uid() in policies is the standard Supabase pattern
+--                  and integrates seamlessly with Supabase's authentication system
+-- 
+-- 3. CLEAN SEPARATION: Auth data (passwords, tokens) lives in auth.users (managed by Supabase)
+--                      App data (role, profile) lives in public.users (managed by us)
+-- 
+-- 4. FUTURE PROOF: If we want to add OAuth (Google, GitHub, etc.) later,
+--                  Supabase Auth handles it - we just maintain the public.users link
+
+-- ============================================================================
+-- TEMPORARY PASSWORD_HASH COLUMN
+-- ============================================================================
+-- Note: public.users currently has a password_hash column (from Phase 1).
+-- This is TEMPORARY and used only for Phase 3 data migration:
+-- 
+-- During Phase 3 migration:
+-- 1. Read bcrypt hash from MongoDB user.password
+-- 2. Store it in public.users.password_hash temporarily
+-- 3. Create auth.users entry - Supabase re-hashes for its own system
+-- 4. After migration, password_hash column in public.users becomes unused
+-- 
+-- Going forward after Phase 6 cutover:
+-- - All password authentication goes through Supabase Auth (auth.users)
+-- - public.users.password_hash is no longer used
+-- - We could eventually drop this column in a future cleanup phase
+
+-- ============================================================================
+-- HOW RLS POLICIES USE THIS LINKING
+-- ============================================================================
+-- Every RLS policy in subsequent files will use auth.uid() to identify the current user.
+-- 
+-- Example policy pattern:
+-- CREATE POLICY "users_read_own" ON public.users
+--   FOR SELECT
+--   USING (id = auth.uid());
+--       --     ^^^^^^^^^^^ Current authenticated user's UUID from auth.users
+--       -- Compared against public.users.id which holds the SAME UUID
+-- 
+-- This works because Phase 3 migration ensures auth.users.id = public.users.id for each user.
+
+-- ============================================================================
+-- HELPER FUNCTION: current_user_role()
+-- ============================================================================
+-- The next file (003_) will create a helper function current_user_role() that:
+-- 1. Takes the current auth.uid()
+-- 2. Looks up public.users WHERE id = auth.uid()
+-- 3. Returns their role ('student', 'hr', 'supervisor_fo', etc.)
+-- 
+-- This helper avoids repeating the same subquery in every policy that needs role checks.
+-- It's defined separately in the next file for reusability.
+
+-- ============================================================================
+-- END OF DOCUMENTATION
+-- This file contains no executable SQL - just strategy explanation
+-- Next file: 003_helper_functions.sql will create the role lookup helper
+-- ============================================================================

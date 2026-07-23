@@ -1,0 +1,22 @@
+{
+  "migration_date": "2026-07-22T12:36:33.844Z",
+  "mode": "LIVE",
+  "total_backfilled": 1,
+  "explanation": "These supervisor scores were migrated from legacy single-score format where only the overall score existed. The 4 sub-scores (technical_skills, communication, teamwork, professionalism) were set equal to the historical score to satisfy NOT NULL constraints and allow the auto-calculation trigger to work correctly. These sub-scores are estimates, not independently graded.",
+  "backfilled_records": [
+    {
+      "mongoId": "6a37d659c9aa4b2d55406a5e",
+      "studentId": "51739788-c456-446c-a872-aab42caaeb39",
+      "supervisorId": "177c5dd0-01af-45b4-a217-2117320707b9",
+      "department": "Housekeeping",
+      "originalScore": 89,
+      "backfilledSubScores": {
+        "technical_skills": 89,
+        "communication": 89,
+        "teamwork": 89,
+        "professionalism": 89
+      },
+      "migratedAt": "2026-07-22T12:36:44.662Z"
+    }
+  ]
+}

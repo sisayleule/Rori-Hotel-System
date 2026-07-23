@@ -1,0 +1,3 @@
+# Phase 4 New Backend Route Files
+# This folder will hold new Express route files that use Supabase instead of MongoDB.
+# Routes must match the exact API contract (same URLs, same response shapes) so the frontend never notices the change.

@@ -1,0 +1,3 @@
+# Phase 5 Verification Scripts
+# This folder will hold test scripts that verify data integrity and API functionality.
+# Tests will compare MongoDB vs Supabase responses to ensure identical behavior before cutover.
