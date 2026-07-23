@@ -13,9 +13,9 @@ const supabase = require('./utils/supabaseClient');
 const { toCamelCase } = require('./utils/caseTransform');
 const { protect, requireRole } = require('./utils/authMiddleware');
 
-// Import shared utilities from original server
-const { sendNewMessageEmail } = require('../../rori-hotel/server/utils/emailService');
-const { createNotification } = require('../../rori-hotel/server/utils/notifications');
+// Import shared utilities from local utils
+const { sendNewMessageEmail } = require('./utils/emailService');
+const { createNotification } = require('./utils/notifications');
 
 // ============================================================================
 // GET /api/messages/thread/hr - Get student's thread with HR

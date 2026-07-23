@@ -15,7 +15,7 @@ const supabase = require('./utils/supabaseClient');
 const { toCamelCase } = require('./utils/caseTransform');
 const { protect, requireRole } = require('./utils/authMiddleware');
 const { storage } = require('../../rori-hotel/server/config/cloudinary');
-const { createNotification } = require('../../rori-hotel/server/utils/notifications');
+const { createNotification } = require('./utils/notifications');
 
 // Configure multer for Cloudinary uploads
 const upload = multer({ storage: storage });
@@ -636,6 +636,17 @@ router.delete('/:userId', protect, requireRole('hr'), async (req, res) => {
     }
     
     console.log(`[User Delete] User ${userToDelete.email} (${userToDelete.role}) deleted by HR ${hrId}`);
+    
+    // Step 4: Delete from Supabase Auth (service role admin access)
+    // This removes the user from auth.users table after public.users deletion succeeds
+    const { error: authDeleteError } = await supabase.auth.admin.deleteUser(userId);
+    
+    if (authDeleteError) {
+      console.error('[User Delete] Warning: Failed to delete from Supabase Auth:', authDeleteError);
+      // Continue anyway - public.users is already deleted
+    } else {
+      console.log(`[User Delete] Supabase Auth user deleted: ${userId}`);
+    }
     
     return res.status(200).json({
       message: 'User deleted successfully',

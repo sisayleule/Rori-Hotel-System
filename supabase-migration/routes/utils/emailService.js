@@ -127,17 +127,13 @@ async function sendNewMessageEmail(toEmail, recipientName, senderName) { // Defi
 } // Close sendNewMessageEmail function.
 
 // Function to send result publication email notifying students that their final internship results are available.
-async function sendResultEmail(toEmail, studentName, overallScore) { // Define async function accepting recipient, student name, and final score.
+async function sendResultEmail(toEmail, studentName) { // Define async function accepting recipient and student name.
   const subject = 'Your Internship Result is Now Available'; // Set subject line announcing result publication.
   const htmlBody = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #F3E5F5; border: 2px solid #9C27B0; border-radius: 10px;">
       <h1 style="color: #9C27B0; text-align: center; font-size: 28px; margin-bottom: 10px;">🎓 Internship Result Published</h1>
       <p style="color: #333; font-size: 16px; line-height: 1.6;">Congratulations <strong>${studentName}</strong>!</p>
       <p style="color: #333; font-size: 16px; line-height: 1.6;">Your final internship result has been published and is now available for viewing.</p>
-      <div style="background-color: white; padding: 20px; margin: 20px 0; text-align: center; border-left: 4px solid #9C27B0;">
-        <p style="color: #555; font-size: 16px; margin-bottom: 10px;"><strong>Overall Score:</strong></p>
-        <p style="color: #C9A84C; font-size: 36px; font-weight: bold; margin: 10px 0;">${overallScore}/100</p>
-      </div>
       <p style="color: #333; font-size: 16px; line-height: 1.6;">Please log in to your student dashboard to:</p>
       <ul style="color: #555; font-size: 15px; line-height: 1.8;">
         <li>View your complete performance breakdown</li>
@@ -148,7 +144,7 @@ async function sendResultEmail(toEmail, studentName, overallScore) { // Define a
       <p style="color: #333; font-size: 16px; line-height: 1.6;">Best regards,<br><strong style="color: #C9A84C;">Rori Hotel HR Team</strong></p>
       <p style="color: #999; font-size: 12px; text-align: center; margin-top: 30px;">Rori Hotel | Hawassa, Ethiopia</p>
     </div>
-  `; // Close HTML template for result notification with purple theme and score highlight.
+  `; // Close HTML template for result notification with purple theme.
   await sendEmail(toEmail, subject, htmlBody); // Send result publication notification to student.
 } // Close sendResultEmail function.
 
@@ -192,17 +188,13 @@ async function sendFeedbackReceivedEmail(toEmail, feedbackType) { // Define asyn
 } // Close sendFeedbackReceivedEmail function.
 
 // Function to send certificate ready notification email when student's completion certificate is generated.
-async function sendCertificateReadyEmail(toEmail, studentName, overallScore) { // Define async function accepting recipient, name, and final score.
+async function sendCertificateReadyEmail(toEmail, studentName) { // Define async function accepting recipient and name.
   const subject = 'Your Internship Certificate is Ready for Download'; // Set subject line announcing certificate availability.
   const htmlBody = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #E8F5E9; border: 2px solid #4CAF50; border-radius: 10px;">
       <h1 style="color: #4CAF50; text-align: center; font-size: 28px; margin-bottom: 10px;">🏆 Certificate Ready!</h1>
       <p style="color: #333; font-size: 16px; line-height: 1.6;">Congratulations <strong>${studentName}</strong>!</p>
       <p style="color: #333; font-size: 16px; line-height: 1.6;">Your official <strong style="color: #C9A84C;">Rori Hotel Internship Completion Certificate</strong> has been generated and is ready for download!</p>
-      <div style="background-color: white; padding: 20px; margin: 20px 0; text-align: center; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-        <p style="color: #555; font-size: 16px; margin-bottom: 10px;"><strong>Your Final Score:</strong></p>
-        <p style="color: #4CAF50; font-size: 42px; font-weight: bold; margin: 10px 0;">${overallScore}/100</p>
-      </div>
       <p style="color: #333; font-size: 16px; line-height: 1.6;">You can now:</p>
       <ul style="color: #555; font-size: 15px; line-height: 1.8;">
         <li>Download your official PDF certificate from the <strong>My Results</strong> page</li>
@@ -213,7 +205,7 @@ async function sendCertificateReadyEmail(toEmail, studentName, overallScore) { /
       <p style="color: #333; font-size: 16px; line-height: 1.6;">Best wishes for your future career,<br><strong style="color: #C9A84C;">Rori Hotel HR Team</strong></p>
       <p style="color: #999; font-size: 12px; text-align: center; margin-top: 30px;">Rori Hotel | Hawassa, Ethiopia</p>
     </div>
-  `; // Close HTML template for certificate notification with green success theme and score display.
+  `; // Close HTML template for certificate notification with green success theme.
   await sendEmail(toEmail, subject, htmlBody); // Send certificate ready notification to student.
 } // Close sendCertificateReadyEmail function.
 

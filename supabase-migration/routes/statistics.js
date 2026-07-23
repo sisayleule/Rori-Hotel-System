@@ -75,12 +75,12 @@ router.get('/overview', protect, requireRole('hr'), async (req, res) => {
     // Calculate overall average from published results
     const { data: publishedResults } = await supabase
       .from('final_results')
-      .select('average_score')
+      .select('overall_score')
       .not('published_at', 'is', null);
     
     let overallAverage = 0;
     if (publishedResults && publishedResults.length > 0) {
-      const sumOfScores = publishedResults.reduce((sum, res) => sum + (Number(res.average_score) || 0), 0);
+      const sumOfScores = publishedResults.reduce((sum, res) => sum + (Number(res.overall_score) || 0), 0);
       overallAverage = Number((sumOfScores / publishedResults.length).toFixed(1));
     }
     
@@ -209,7 +209,7 @@ router.get('/top-students', protect, requireRole('hr'), async (req, res) => {
         )
       `)
       .not('published_at', 'is', null)
-      .order('average_score', { ascending: false })
+      .order('overall_score', { ascending: false })
       .limit(3);
     
     const topStudentsFormatted = (topResults || []).map((resDoc, index) => {
@@ -235,7 +235,7 @@ router.get('/top-students', protect, requireRole('hr'), async (req, res) => {
         rank: index + 1,
         studentName: studentName,
         universityName: studentDoc ? studentDoc.university_name : 'University',
-        overallScore: Number(resDoc.average_score),
+        overallScore: Number(resDoc.overall_score),
         bestDepartment: bestDepartment
       };
     });

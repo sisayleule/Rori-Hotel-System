@@ -14,11 +14,11 @@ const supabase = require('./utils/supabaseClient');
 const { toCamelCase } = require('./utils/caseTransform');
 const { protect, requireRole } = require('./utils/authMiddleware');
 
-// Import shared utilities from original server
-const { sendResultEmail, sendCertificateReadyEmail } = require('../../rori-hotel/server/utils/emailService');
-const { createNotification, notifyAllWithRole } = require('../../rori-hotel/server/utils/notifications');
-const { generateCertificate } = require('../../rori-hotel/server/utils/certificateGenerator');
-const { calculateBadges } = require('../../rori-hotel/server/utils/badgeService');
+// Import shared utilities from local utils folder
+const { sendResultEmail, sendCertificateReadyEmail } = require('./utils/emailService');
+const { createNotification, notifyAllWithRole } = require('./utils/notifications');
+const { generateCertificate } = require('./utils/certificateGenerator');
+const { calculateBadges } = require('./utils/badgeService');
 
 const logScoreDebug = (...args) => {
   if (process.env.NODE_ENV !== 'production') {
@@ -390,26 +390,20 @@ router.post('/results/:studentId', protect, requireRole('hr'), async (req, res) 
       certificateUrl = null;
     }
     
-    // Build scores object for JSONB storage
-    const scoresObject = {};
-    scores.forEach(score => {
-      const deptKey = score.department.toLowerCase().replace(/[^a-z]/g, '_');
-      scoresObject[deptKey] = Number(score.score);
-    });
-    
-    // Insert or update final result
+    // Insert or update final result with CORRECT schema fields
+    // Note: scores JSONB removed - redundant with supervisor_scores table
     const { data: updatedResultDoc, error: resultError } = await supabase
       .from('final_results')
       .upsert({
         student_id: studentId,
-        scores: scoresObject,
-        total_score: totalSum,
-        average_score: overallScore,
-        department_feedback: departmentFeedback || [],
-        badges: badges,
-        certificate_path: certificateUrl,
-        certificate_generated: certificateUrl ? true : false,
-        published_at: new Date().toISOString()
+        overall_score: overallScore, // NUMERIC - average of all 4 department scores
+        best_department: bestDepartment, // department_name ENUM - highest scoring department
+        department_feedback: departmentFeedback || [], // JSONB array - feedback from departments
+        hr_general_feedback: hrGeneralFeedback || null, // TEXT - HR's general feedback text
+        badges: badges, // JSONB array - earned badges
+        is_published: true, // BOOLEAN - mark as published by HR
+        certificate_url: certificateUrl, // TEXT - certificate file path or URL
+        published_at: new Date().toISOString() // TIMESTAMPTZ - publication timestamp
       }, {
         onConflict: 'student_id'
       })

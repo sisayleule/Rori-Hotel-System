@@ -13,7 +13,7 @@ const router = express.Router();
 const supabase = require('./utils/supabaseClient');
 const { toCamelCase } = require('./utils/caseTransform');
 const { protect, requireRole } = require('./utils/authMiddleware');
-const { createNotification } = require('../../rori-hotel/server/utils/notifications');
+const { createNotification } = require('./utils/notifications');
 
 // ============================================================================
 // GET /api/college-manager/my-students - Get all students from manager's college
@@ -277,7 +277,7 @@ router.get('/download-report', protect, requireRole('college_manager'), async (r
     if (studentIds.length > 0) {
       const { data: finalResults } = await supabase
         .from('final_results')
-        .select('student_id, average_score, published_at')
+        .select('student_id, overall_score, published_at')
         .in('student_id', studentIds)
         .not('published_at', 'is', null);
       
@@ -294,7 +294,7 @@ router.get('/download-report', protect, requireRole('college_manager'), async (r
         universityName: student.university_name || 'N/A',
         status: student.status,
         currentDepartment: student.current_department || 'N/A',
-        averageScore: result ? Number(result.average_score) : null,
+        averageScore: result ? Number(result.overall_score) : null,
         resultPublished: result ? true : false,
         publishedToStudent: student.result_published_by_college,
         publishedDate: student.college_published_at

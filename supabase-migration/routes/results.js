@@ -16,9 +16,9 @@ const supabase = require('./utils/supabaseClient');
 const { toCamelCase } = require('./utils/caseTransform');
 const { protect, requireRole } = require('./utils/authMiddleware');
 
-// Import shared utilities from original server
-const { generateCertificate } = require('../../rori-hotel/server/utils/certificateGenerator');
-const { calculateBadges } = require('../../rori-hotel/server/utils/badgeService');
+// Import shared utilities from local utils
+const { generateCertificate } = require('./utils/certificateGenerator');
+const { calculateBadges } = require('./utils/badgeService');
 
 // ============================================================================
 // GET /api/results/:studentId/certificate - Download student certificate
@@ -73,7 +73,7 @@ router.get('/:studentId/certificate', protect, async (req, res) => {
     }
     
     // Check if certificate URL exists
-    if (!finalResult.certificate_path) {
+    if (!finalResult.certificate_url) {
       console.error('[Results] No certificate URL in database for student:', studentId);
       return res.status(404).json({ 
         message: 'Certificate not yet generated. Please ask HR to republish your result to generate the certificate.' 
@@ -82,10 +82,10 @@ router.get('/:studentId/certificate', protect, async (req, res) => {
     
     // Construct file path
     let certificatePath;
-    if (path.isAbsolute(finalResult.certificate_path)) {
-      certificatePath = finalResult.certificate_path;
+    if (path.isAbsolute(finalResult.certificate_url)) {
+      certificatePath = finalResult.certificate_url;
     } else {
-      certificatePath = path.join(__dirname, '..', '..', 'rori-hotel', 'server', finalResult.certificate_path);
+      certificatePath = path.join(__dirname, '..', '..', 'uploads', 'certificates', path.basename(finalResult.certificate_url));
     }
     
     console.log('[Results] Certificate path to check:', certificatePath);
@@ -93,7 +93,7 @@ router.get('/:studentId/certificate', protect, async (req, res) => {
     // Check if file exists
     if (!fs.existsSync(certificatePath)) {
       console.error('[Results] Certificate file not found at path:', certificatePath);
-      console.error('[Results] Certificate URL in database:', finalResult.certificate_path);
+      console.error('[Results] Certificate URL in database:', finalResult.certificate_url);
       return res.status(404).json({ 
         message: 'Certificate file not found on server. The certificate may not have been generated yet. Please ask HR to republish your result.' 
       });
@@ -229,8 +229,7 @@ router.post('/:studentId/regenerate-certificate', protect, requireRole('hr'), as
     const { error: updateError } = await supabase
       .from('final_results')
       .update({
-        certificate_path: newCertificateUrl,
-        certificate_generated: true,
+        certificate_url: newCertificateUrl,
         badges: badges
       })
       .eq('student_id', studentId);

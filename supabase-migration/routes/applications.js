@@ -13,9 +13,9 @@ const supabase = require('./utils/supabaseClient');
 const { toCamelCase } = require('./utils/caseTransform');
 const { protect, requireRole } = require('./utils/authMiddleware');
 
-// Import shared utilities from original server
-const { sendApprovalEmail, sendRejectionEmail } = require('../../rori-hotel/server/utils/emailService');
-const { createNotification } = require('../../rori-hotel/server/utils/notifications');
+// Import shared utilities from local utils and live cloudinary config
+const { sendApprovalEmail, sendRejectionEmail } = require('./utils/emailService');
+const { createNotification } = require('./utils/notifications');
 const { cloudinary } = require('../../rori-hotel/server/config/cloudinary');
 
 // ============================================================================

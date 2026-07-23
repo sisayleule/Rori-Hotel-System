@@ -13,8 +13,8 @@ const supabase = require('./utils/supabaseClient');
 const { toCamelCase } = require('./utils/caseTransform');
 const { protect, requireRole } = require('./utils/authMiddleware');
 
-// Import shared utilities from original server
-const { notifyAllWithRole } = require('../../rori-hotel/server/utils/notifications');
+// Import shared utilities from local utils
+const { notifyAllWithRole } = require('./utils/notifications');
 
 // ============================================================================
 // POST /api/feedback - Submit student feedback
