@@ -63,25 +63,79 @@ router.get('/my-students', protect, requireRole('supervisor_fo', 'supervisor_hk'
       // Check if supervisor already submitted score for this student
       const { data: existingScore } = await supabase
         .from('supervisor_scores')
-        .select('id')
+        .select('score')
         .eq('student_id', student.id)
         .eq('supervisor_id', req.user.userId)
-        .single();
+        .maybeSingle();
       
-      compiledStudents.push({
-        studentData: toCamelCase(student),
-        scoreSubmitted: existingScore ? true : false
-      });
+      const studentWithId = toCamelCase(student);
+      studentWithId._id = studentWithId.id; // Add _id alias for MongoDB compatibility
+      studentWithId.supervisorScore = existingScore ? existingScore.score : null; // Add score if exists
+      studentWithId.scoreSubmitted = existingScore ? true : false; // Add submission flag
+      
+      compiledStudents.push(studentWithId); // Push flat object, not nested
     }
     
-    return res.status(200).json({
-      department: assignedDept,
-      students: compiledStudents
-    });
+    return res.status(200).json(compiledStudents); // Return flat array directly
     
   } catch (err) {
     console.error('Error fetching supervisor student directory list:', err);
     return res.status(500).json({ message: "Could not fetch students list" });
+  }
+});
+
+// ============================================================================
+// GET /api/scores/my-students/:id - Get individual student detail for supervisor
+// ============================================================================
+router.get('/my-students/:id', protect, requireRole('supervisor_fo', 'supervisor_hk', 'supervisor_kt', 'supervisor_fb'), async (req, res) => {
+  try {
+    // Define department mapping
+    const departmentMap = {
+      supervisor_fo: 'Front Office',
+      supervisor_hk: 'Housekeeping',
+      supervisor_kt: 'Kitchen',
+      supervisor_fb: 'F&B Service'
+    };
+    
+    const assignedDept = departmentMap[req.user.role];
+    const studentId = req.params.id;
+    
+    // Query student and verify they're in supervisor's department
+    const { data: student, error: studentError } = await supabase
+      .from('students')
+      .select(`
+        *,
+        userId:users!students_user_id_fkey(*)
+      `)
+      .eq('id', studentId)
+      .eq('status', 'approved')
+      .eq('current_department', assignedDept)
+      .single();
+    
+    if (studentError || !student) {
+      return res.status(404).json({ message: 'Student not found or not assigned to your department' });
+    }
+    
+    // Check if supervisor already submitted score
+    const { data: existingScore } = await supabase
+      .from('supervisor_scores')
+      .select('*')
+      .eq('student_id', studentId)
+      .eq('supervisor_id', req.user.userId)
+      .maybeSingle();
+    
+    const studentWithId = toCamelCase(student);
+    studentWithId._id = studentWithId.id;
+    
+    return res.status(200).json({
+      student: studentWithId,
+      scoreSubmitted: existingScore ? true : false,
+      existingScore: existingScore ? toCamelCase(existingScore) : null
+    });
+    
+  } catch (err) {
+    console.error('Error fetching student detail for supervisor:', err);
+    return res.status(500).json({ message: 'Could not fetch student details' });
   }
 });
 
@@ -288,6 +342,13 @@ router.get('/student/:studentId', protect, requireRole('hr'), async (req, res) =
 // POST /api/scores/results/:studentId - Compile and publish final result (HR only)
 // ============================================================================
 router.post('/results/:studentId', protect, requireRole('hr'), async (req, res) => {
+  console.log('\n========== POST /results/:studentId HANDLER ENTERED ==========');
+  console.log('[POST /results/:studentId] studentId:', req.params.studentId);
+  console.log('[POST /results/:studentId] User:', req.user?.userId, req.user?.role);
+  console.log('[POST /results/:studentId] Full URL:', req.originalUrl);
+  console.log('[POST /results/:studentId] Method:', req.method);
+  console.log('===============================================================\n');
+  
   try {
     const studentId = req.params.studentId;
     const departmentFeedback = req.body.departmentFeedback;
@@ -318,16 +379,26 @@ router.post('/results/:studentId', protect, requireRole('hr'), async (req, res) 
     const bestDepartment = sortedScores[0].department;
     
     // Get student document for certificate generation
+    console.log('[POST /results/:studentId] Fetching student with ID:', studentId);
     const { data: studentDoc, error: studentDocError } = await supabase
       .from('students')
       .select(`
         *,
-        userId:users!students_user_id_fkey(id, full_name, email, student_id_number)
+        userId:users!students_user_id_fkey(id, full_name, email)
       `)
       .eq('id', studentId)
       .single();
     
+    console.log('[POST /results/:studentId] Student query result:');
+    console.log('  - studentDoc:', JSON.stringify(studentDoc, null, 2));
+    console.log('  - studentDocError:', JSON.stringify(studentDocError, null, 2));
+    console.log('  - studentDoc exists?', !!studentDoc);
+    console.log('  - studentDocError exists?', !!studentDocError);
+    
     if (studentDocError || !studentDoc) {
+      console.error('[POST /results/:studentId] STUDENT NOT FOUND - Returning 404');
+      console.error('  - Looked for student with id =', studentId);
+      console.error('  - Error:', studentDocError);
       return res.status(404).json({ message: "Student not found" });
     }
     
@@ -364,7 +435,7 @@ router.post('/results/:studentId', protect, requireRole('hr'), async (req, res) 
       const certificateData = {
         studentName: studentDoc.userId.full_name,
         universityName: studentDoc.university_name || 'University',
-        studentIdNumber: studentDoc.userId.student_id_number || studentDoc.id.substring(0, 8).toUpperCase(),
+        studentIdNumber: studentDoc.student_id_number || studentDoc.id.substring(0, 8).toUpperCase(),
         internshipPeriod: {
           startDate: studentDoc.start_date ? new Date(studentDoc.start_date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : 'N/A',
           endDate: studentDoc.end_date ? new Date(studentDoc.end_date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : 'N/A'
@@ -375,7 +446,7 @@ router.post('/results/:studentId', protect, requireRole('hr'), async (req, res) 
         hrFeedback: hrGeneralFeedback || 'Completed internship successfully.',
         badges: badges,
         generatedDate: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
-        certificateId: `CERT-${studentDoc.userId.student_id_number || studentDoc.id.substring(0, 8).toUpperCase()}-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`
+        certificateId: `CERT-${studentDoc.student_id_number || studentDoc.id.substring(0, 8).toUpperCase()}-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`
       };
       
       certificateUrl = await generateCertificate(certificateData);
@@ -415,29 +486,88 @@ router.post('/results/:studentId', protect, requireRole('hr'), async (req, res) 
       return res.status(500).json({ message: "Could not publish final internship results" });
     }
     
-    // Create notification for student
-    if (studentDoc.userId) {
-      try {
-        await createNotification(
-          studentDoc.userId.id,
-          'Result Published',
-          `Your internship result has been published. You can now view your scores and download your certificate.`,
-          '/student/results',
-          'result'
-        );
-      } catch (notifErr) {
-        console.error('Failed to dispatch results publication notification:', notifErr);
-      }
-    }
+    // ========================================================================
+    // COLLEGE-BASED WORKFLOW BRANCHING
+    // ========================================================================
+    // Determine visibility and notification routing based on student's college
+    const collegeName = studentDoc.college_name?.trim() || '';
+    const requiresCollegeApproval = 
+      collegeName === 'Hawassa Polytechnic College' || 
+      collegeName === 'Selam College';
     
-    // Send result email
-    if (studentDoc.userId && studentDoc.userId.email) {
-      await sendResultEmail(studentDoc.userId.email, studentDoc.userId.full_name);
+    let responseMessage = '';
+    
+    if (requiresCollegeApproval && studentDoc.college_manager_id) {
+      // Path A: Hawassa/Selam student - notify college manager, NOT student
+      console.log('[POST /results/:studentId] College approval required - notifying college manager');
+      
+      // Get college manager details
+      const { data: collegeManager, error: cmError } = await supabase
+        .from('users')
+        .select('id, full_name, email')
+        .eq('id', studentDoc.college_manager_id)
+        .single();
+      
+      if (!cmError && collegeManager) {
+        // Notify college manager about new result ready for review
+        try {
+          await createNotification(
+            collegeManager.id,
+            'New Result Pending Review',
+            `Final result for ${studentDoc.userId.full_name} is ready for your review and approval.`,
+            `/college-manager/students/${studentId}/result`,
+            'result'
+          );
+          console.log('[POST /results/:studentId] College manager notified:', collegeManager.full_name);
+        } catch (notifErr) {
+          console.error('Failed to notify college manager:', notifErr);
+        }
+        
+        // Response indicates college manager review required
+        responseMessage = `Result submitted — awaiting review and publish by ${collegeManager.full_name}`;
+      } else {
+        // Fallback if college manager not found
+        console.warn('[POST /results/:studentId] College manager not found for student:', studentId);
+        responseMessage = 'Result submitted — awaiting review and publish by college manager';
+      }
+      
+    } else {
+      // Path B: No college, or college not Hawassa/Selam - immediate visibility
+      console.log('[POST /results/:studentId] No college approval required - notifying student directly');
+      
+      // Notify student directly
+      if (studentDoc.userId) {
+        try {
+          await createNotification(
+            studentDoc.userId.id,
+            'Result Published',
+            'Your internship result has been published. You can now view your scores and download your certificate.',
+            '/student/results',
+            'result'
+          );
+          console.log('[POST /results/:studentId] Student notified:', studentDoc.userId.full_name);
+        } catch (notifErr) {
+          console.error('Failed to notify student:', notifErr);
+        }
+      }
+      
+      // Send result email to student
+      if (studentDoc.userId && studentDoc.userId.email) {
+        try {
+          await sendResultEmail(studentDoc.userId.email, studentDoc.userId.full_name);
+        } catch (emailErr) {
+          console.error('Failed to send result email:', emailErr);
+        }
+      }
+      
+      // Response indicates immediate visibility
+      responseMessage = 'Result published — visible to student immediately';
     }
     
     return res.status(200).json({
-      message: "result published successfully",
-      result: toCamelCase(updatedResultDoc)
+      message: responseMessage,
+      result: toCamelCase(updatedResultDoc),
+      requiresCollegeApproval: requiresCollegeApproval
     });
     
   } catch (err) {

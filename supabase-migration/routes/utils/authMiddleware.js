@@ -16,11 +16,13 @@ const jwt = require('jsonwebtoken');
  * @param {function} next - Express next middleware function
  */
 const protect = (req, res, next) => {
+  console.log(`[protect] Checking auth for ${req.method} ${req.originalUrl}`);
   try {
     // Extract token from Authorization header (format: "Bearer <token>")
     const authHeader = req.headers.authorization;
     
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      console.log('[protect] No auth header or invalid format');
       return res.status(401).json({ message: 'Not authorized, no token provided' });
     }
 
@@ -97,14 +99,22 @@ const requireRole = (...allowedRoles) => {
         // Log unauthorized access attempt (only in development)
         if (process.env.NODE_ENV !== 'production') {
           console.warn(
-            `Access denied: userId=${req.user.userId}, role=${req.user.role}, ` +
-            `required=${allowedRoles.join(' or ')}`
+            `[requireRole] Access DENIED: userId=${req.user.userId}, role=${req.user.role}, ` +
+            `required=${allowedRoles.join(' or ')}, path=${req.originalUrl}`
           );
         }
 
         return res.status(403).json({ 
           message: 'Access denied: insufficient permissions' 
         });
+      }
+
+      // Log successful authorization (only in development)
+      if (process.env.NODE_ENV !== 'production') {
+        console.log(
+          `[requireRole] Access GRANTED: userId=${req.user.userId}, role=${req.user.role}, ` +
+          `path=${req.originalUrl}`
+        );
       }
 
       // Role is authorized - proceed to next middleware

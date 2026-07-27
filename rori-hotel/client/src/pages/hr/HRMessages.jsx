@@ -21,6 +21,16 @@ const HRMessages = () => {
   const [sending, setSending] = useState(false); // Disable form inputs while active.
   // String state containing backend transaction error descriptions.
   const [error, setError] = useState(''); // Holds readable error labels.
+  // Track compose new message UI state.
+  const [showNewMessageUI, setShowNewMessageUI] = useState(false); // Toggle new message composer.
+  // Store all students list for new message composition.
+  const [allStudents, setAllStudents] = useState([]); // Array of all students.
+  // Store all recipients (students + college managers) for dropdown.
+  const [allRecipients, setAllRecipients] = useState([]); // Array of all possible message recipients.
+  // Track selected student for new message.
+  const [selectedStudent, setSelectedStudent] = useState(null); // Selected student object.
+  // Track loading state for students list.
+  const [loadingStudents, setLoadingStudents] = useState(false); // Boolean flag.
 
   // Create standard ref targeting bottom element in scroll view.
   const bottomRef = useRef(null); // Reference to auto scroll chat panel.
@@ -92,6 +102,12 @@ const HRMessages = () => {
       // Abort submission if validation conditions fail.
       return; // Halt logic execution flow.
     }
+    // Validate that a recipient is selected (either from thread or new message).
+    if (!activeThread || !activeThread.otherUserId) {
+      // Show error if no recipient selected.
+      setError('please select a student to send message'); // Set error.
+      return; // Halt execution.
+    }
     // Set writing transaction indicators to prevent duplications.
     setSending(true); // Toggle sending indicators.
     // Wrap remote backend writing sequences inside try-catch block.
@@ -107,6 +123,16 @@ const HRMessages = () => {
       setMessages(response.data); // Reset messages array.
       // Clear message typing box content.
       setNewMessage(''); // Empty input field value.
+      // If this was a new message composition, close the composer and refresh threads.
+      if (showNewMessageUI) {
+        // Close new message UI.
+        setShowNewMessageUI(false); // Hide composer.
+        // Clear selected student.
+        setSelectedStudent(null); // Clear selection.
+        // Refresh threads list to include new conversation.
+        const threadsResponse = await api.get('/messages/threads'); // Fetch threads.
+        setThreads(threadsResponse.data); // Update threads.
+      }
     } catch (err) {
       // Apply helpful descriptive message text onto local error states.
       setError('failed to send message'); // Output warning description.
@@ -120,6 +146,87 @@ const HRMessages = () => {
   const handleSelectThread = (thread) => {
     // Assign chosen summary object as active thread tracking item.
     setActiveThread(thread); // Set selecting state.
+    // Close new message UI if open.
+    setShowNewMessageUI(false); // Hide composer.
+    setSelectedStudent(null); // Clear selection.
+  };
+
+  // Declare handler for opening new message composer.
+  const handleOpenNewMessage = async () => {
+    // Clear any previous errors
+    setError(''); // Clear error state.
+    // Toggle new message UI visibility.
+    setShowNewMessageUI(true); // Show composer.
+    // Clear active thread selection.
+    setActiveThread(null); // Deselect thread.
+    // Fetch all students and college managers if not already loaded.
+    if (allRecipients.length === 0) {
+      // Set loading state.
+      setLoadingStudents(true); // Enable loading.
+      // Wrap fetch in try-catch.
+      try {
+        // Fetch all students from backend (HR can see all applications).
+        const studentsResponse = await api.get('/applications'); // Execute HTTP call.
+        const students = studentsResponse.data || [];
+        
+        // Fetch all users to get college managers - NOTE: returns {users: [...]}
+        const usersResponse = await api.get('/users/all'); // Get all users
+        const allUsers = usersResponse.data?.users || []; // Access the 'users' property
+        const collegeManagers = allUsers.filter(user => user.role === 'college_manager');
+        
+        // Combine students and college managers into recipients list
+        const recipients = [
+          ...students.map(student => ({
+            id: student.id || student._id,
+            userId: student.userId?.id || student.userId,
+            fullName: student.userId?.fullName || student.fullName || 'Unknown Student',
+            type: 'student',
+            label: `${student.userId?.fullName || student.fullName || 'Unknown Student'} (Student)`
+          })),
+          ...collegeManagers.map(manager => ({
+            id: manager.id || manager._id,
+            userId: manager.id,
+            fullName: manager.fullName || manager.full_name || 'Unknown Manager',
+            type: 'college_manager',
+            label: `${manager.fullName || manager.full_name || 'Unknown Manager'} (College Manager)`
+          }))
+        ];
+        
+        // Update recipients list state.
+        setAllRecipients(recipients); // Save combined recipients array.
+        setAllStudents(students); // Keep students for backward compatibility.
+      } catch (err) {
+        // Log error for debugging
+        console.error('Error loading recipients:', err);
+        // Set error message.
+        setError('Could not load recipients list. Please try again.'); // Output error.
+      } finally {
+        // Disable loading state.
+        setLoadingStudents(false); // Toggle off.
+      }
+    }
+  };
+
+  // Declare handler for selecting student from dropdown.
+  const handleSelectStudent = (recipient) => {
+    // Set selected recipient.
+    setSelectedStudent(recipient); // Save recipient object.
+    // Create mock thread object to display recipient info in right panel.
+    setActiveThread({
+      otherUserId: recipient.userId, // Recipient's user ID.
+      fullName: recipient.fullName, // Recipient's full name.
+      role: recipient.type // Role is either 'student' or 'college_manager'.
+    });
+  };
+
+  // Declare handler for canceling new message composition.
+  const handleCancelNewMessage = () => {
+    // Close new message UI.
+    setShowNewMessageUI(false); // Hide composer.
+    // Clear selected student.
+    setSelectedStudent(null); // Clear selection.
+    // Clear active thread.
+    setActiveThread(null); // Deselect thread.
   };
 
   // Find local user identifier to correctly format bubbles directions.
@@ -144,15 +251,76 @@ const HRMessages = () => {
   return (
     // Wrap entire page inside HR Role authorized standard template framework structure.
     <DashboardLayout role="hr" pageTitle="Messages">
+      {/* Display error message if exists */}
+      {error && (
+        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg flex items-center justify-between">
+          <p className="text-sm text-red-600 font-medium">{error}</p>
+          <button
+            onClick={() => setError('')}
+            className="text-red-600 hover:text-red-800 font-bold text-lg ml-4"
+            aria-label="Dismiss error"
+          >
+            ×
+          </button>
+        </div>
+      )}
       {/* Outer container building a solid visual layout card structure with shadow overflow controls */}
       <div className="flex bg-white rounded-xl shadow-sm border border-gray-150 overflow-hidden h-[600px] font-sans">
         {/* LEFT PANEL showing comprehensive conversation threads logs listing */}
-        <div className="w-1/3 border-r border-gray-150 flex flex-col overflow-y-auto shrink-0 select-none bg-gray-50/50">
+        <div className="w-1/3 border-r border-gray-150 flex flex-col overflow-hidden shrink-0 select-none bg-gray-50/50">
           {/* Headline header container displaying simple literal panel titles */}
-          <div className="p-4 border-b border-gray-150">
+          <div className="p-4 border-b border-gray-150 flex items-center justify-between">
             {/* Title bold styling using literal label descriptors */}
             <h2 className="text-lg font-bold text-gray-800">Conversations</h2>
+            {/* New Message button */}
+            <button
+              onClick={handleOpenNewMessage}
+              className="bg-[#C9A84C] hover:bg-[#B7963A] text-white font-bold text-xs uppercase tracking-wider px-3 py-1.5 rounded-lg transition-colors shadow-xs select-none"
+            >
+              + New
+            </button>
           </div>
+          
+          {/* Show new message student selector if active */}
+          {showNewMessageUI && (
+            <div className="p-4 border-b border-gray-150 bg-white">
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-bold text-gray-800">Select Recipient</h3>
+                <button
+                  onClick={handleCancelNewMessage}
+                  className="text-xs text-gray-500 hover:text-gray-700 font-bold"
+                >
+                  Cancel
+                </button>
+              </div>
+              {loadingStudents && (
+                <p className="text-xs text-gray-500">Loading recipients...</p>
+              )}
+              {!loadingStudents && allRecipients.length === 0 && (
+                <p className="text-xs text-gray-400">No recipients found</p>
+              )}
+              {!loadingStudents && allRecipients.length > 0 && (
+                <select
+                  onChange={(e) => {
+                    const recipientUserId = e.target.value;
+                    const recipient = allRecipients.find(r => r.userId === recipientUserId);
+                    if (recipient) handleSelectStudent(recipient);
+                  }}
+                  className="w-full text-sm border border-gray-300 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#C9A84C]"
+                  defaultValue=""
+                >
+                  <option value="" disabled>Choose a recipient...</option>
+                  {allRecipients.map((recipient) => (
+                    <option key={`${recipient.type}-${recipient.userId}`} value={recipient.userId}>
+                      {recipient.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
+          
+          <div className="flex-1 overflow-y-auto">
           {/* Check loading states before presenting summaries list */}
           {loadingThreads && (
             // Notify user about pending information loader.
@@ -185,12 +353,18 @@ const HRMessages = () => {
                       {thread.fullName ? thread.fullName.charAt(0) : 'S'}
                     </span>
                   </div>
-                  {/* Vertical container showing student account descriptions and truncated summaries */}
+                  {/* Vertical container showing contact account descriptions and truncated summaries */}
                   <div className="flex-1 min-w-0">
-                    {/* Name block displaying bold student labels */}
+                    {/* Name block displaying bold contact labels */}
                     <div className="font-bold text-sm text-gray-800 truncate">
-                      {thread.fullName || 'Student'}
+                      {thread.fullName || 'User'}
                     </div>
+                    {/* Role badge showing if college manager */}
+                    {thread.role === 'college_manager' && (
+                      <div className="text-[9px] font-bold text-[#C9A84C] uppercase tracking-widest mt-0.5">
+                        College Manager
+                      </div>
+                    )}
                     {/* Excerpt panel truncating message contents to remain within line boundaries */}
                     <div className="text-xs text-gray-500 truncate mt-0.5">
                       {/* Substring limits check for long strings with trailing dots */}
@@ -220,6 +394,7 @@ const HRMessages = () => {
               </div>
             );
           })}
+          </div>
         </div>
 
         {/* RIGHT PANEL processing user chats dynamic logs interactions */}
@@ -229,7 +404,11 @@ const HRMessages = () => {
             // Centered panel indicating unselected placeholder layouts.
             <div className="flex-1 flex flex-col items-center justify-center p-8 select-none">
               {/* Informative placeholder text display */}
-              <p className="text-sm text-gray-400 font-semibold">Select a conversation to start messaging</p>
+              <p className="text-sm text-gray-400 font-semibold">
+                {showNewMessageUI 
+                  ? 'Select a recipient from the dropdown to start messaging' 
+                  : 'Select a conversation to start messaging'}
+              </p>
             </div>
           ) : (
             // Complete chat thread window rendering when partner selection exists.
@@ -245,10 +424,14 @@ const HRMessages = () => {
                 </div>
                 {/* Alignment wrapper holding name data and dynamic system role tag */}
                 <div>
-                  {/* Full formatted student companion name */}
-                  <div className="font-bold text-gray-800 text-sm">{activeThread.fullName || 'Student'}</div>
+                  {/* Full formatted contact companion name */}
+                  <div className="font-bold text-gray-800 text-sm">{activeThread.fullName || 'User'}</div>
                   {/* Soft text descriptor subtitle indicator */}
-                  <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-0.5">Student Intern</div>
+                  <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-0.5">
+                    {showNewMessageUI && selectedStudent 
+                      ? 'New Message' 
+                      : activeThread.role === 'college_manager' ? 'College Manager' : 'Student Intern'}
+                  </div>
                 </div>
               </div>
 

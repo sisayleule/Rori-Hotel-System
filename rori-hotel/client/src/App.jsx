@@ -35,6 +35,14 @@ import HRUserManagement from './pages/hr/HRUserManagement'; // Import HR user ma
 
 // Import Supervisor role dashboards.
 import SupervisorDashboard from './pages/supervisor/SupervisorDashboard'; // Import Supervisors evaluation hub interface.
+import SupervisorStudents from './pages/supervisor/SupervisorStudents'; // Import Supervisor students list view page.
+import SupervisorStudentDetail from './pages/supervisor/SupervisorStudentDetail'; // Import Supervisor student detail and score submission page.
+
+// Import College Manager role dashboards.
+import CollegeManagerDashboard from './pages/collegeManager/CollegeManagerDashboard'; // Import College Manager main dashboard interface.
+import CollegeManagerStudents from './pages/collegeManager/CollegeManagerStudents'; // Import College Manager students list view.
+import CollegeManagerStudentDetail from './pages/collegeManager/CollegeManagerStudentDetail'; // Import College Manager student detail and result review page.
+import CollegeManagerMessages from './pages/collegeManager/CollegeManagerMessages'; // Import College Manager messages with HR.
 
 // Initialize the root App component mapping client routers.
 function App() { // Begin main App module definition block.
@@ -77,11 +85,28 @@ function App() { // Begin main App module definition block.
               <SupervisorDashboard /> { /* Render Supervisor Dashboard component layout */ }
             </ProtectedRoute>
           } /> { /* Route loading departmental evaluation cockpit tools, restricted to corporate Supervisors */ }
+          <Route path="/supervisor/students" element={
+            <ProtectedRoute allowedRoles={['supervisor_fo', 'supervisor_hk', 'supervisor_kt', 'supervisor_fb']}>
+              <SupervisorStudents /> { /* Render Supervisor Students List component */ }
+            </ProtectedRoute>
+          } /> { /* Route loading students list view with filtering and profile viewing capabilities for supervisors */ }
+          <Route path="/supervisor/students/:id" element={
+            <ProtectedRoute allowedRoles={['supervisor_fo', 'supervisor_hk', 'supervisor_kt', 'supervisor_fb']}>
+              <SupervisorStudentDetail /> { /* Render Supervisor Student Detail and Score Submission component */ }
+            </ProtectedRoute>
+          } /> { /* Route loading individual student profile view with evaluation score submission form for supervisors */ }
           <Route path="/supervisor/settings" element={
             <ProtectedRoute allowedRoles={['supervisor_fo', 'supervisor_hk', 'supervisor_kt', 'supervisor_fb']}>
               <Settings /> { /* Render Supervisor Settings component layout */ }
             </ProtectedRoute>
           } /> { /* Route loading supervisor settings account management page */ }
+
+          { /* College Manager portals endpoints secured behind college_manager role validation. */ }
+          <Route path="/college-manager/dashboard" element={<ProtectedRoute allowedRoles={['college_manager']}><CollegeManagerDashboard /></ProtectedRoute>} /> { /* Load College Manager main dashboard panel */ }
+          <Route path="/college-manager/students" element={<ProtectedRoute allowedRoles={['college_manager']}><CollegeManagerStudents /></ProtectedRoute>} /> { /* Load College Manager students list view */ }
+          <Route path="/college-manager/students/:studentId" element={<ProtectedRoute allowedRoles={['college_manager']}><CollegeManagerStudentDetail /></ProtectedRoute>} /> { /* Load College Manager single student detail and result review page */ }
+          <Route path="/college-manager/messages" element={<ProtectedRoute allowedRoles={['college_manager']}><CollegeManagerMessages /></ProtectedRoute>} /> { /* Load College Manager messages with HR */ }
+          <Route path="/college-manager/settings" element={<ProtectedRoute allowedRoles={['college_manager']}><Settings /></ProtectedRoute>} /> { /* Load College Manager settings account management page */ }
 
           <Route path="*" element={<NotFound />} /> { /* Route loading fallback screen for unknown paths */ }
 

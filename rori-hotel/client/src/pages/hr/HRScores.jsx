@@ -147,6 +147,15 @@ const HRScores = () => {
 
   // Declare asynchronous publish results execution handler.
   const handlePublish = async () => {
+    // DEBUG: Log the selectedStudentId value before making request
+    console.log('=== COMPILE FINAL FEEDBACK DEBUG ===');
+    console.log('selectedStudentId:', selectedStudentId);
+    console.log('selectedStudentId type:', typeof selectedStudentId);
+    console.log('selectedStudentId empty?', selectedStudentId === '');
+    console.log('API base URL:', import.meta.env.VITE_API_URL);
+    console.log('Full URL will be:', `${import.meta.env.VITE_API_URL || 'http://localhost:5001/api'}/scores/results/${selectedStudentId}`);
+    console.log('===================================');
+    
     // Wrap database write tasks inside safety parameters.
     try {
       // Clear alert banners before triggering.
@@ -166,6 +175,15 @@ const HRScores = () => {
       // Refresh scores statistics parameters.
       setScoresData(response.data); // Hydrate local state list.
     } catch (err) {
+      // DEBUG: Log full error details
+      console.error('=== PUBLISH ERROR DEBUG ===');
+      console.error('Full error:', err);
+      console.error('Error response:', err.response);
+      console.error('Error status:', err.response?.status);
+      console.error('Error data:', err.response?.data);
+      console.error('Error config:', err.config);
+      console.error('=========================');
+      
       // Extract available error explanations.
       const alertMsg = err.response && err.response.data && err.response.data.message
         ? err.response.data.message

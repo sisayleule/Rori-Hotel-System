@@ -8,7 +8,7 @@ const { requireRole } = require('../middleware/roleMiddleware'); // Import requi
 const Student = require('../models/Student'); // Import Student database model to find profiles matching users.
 const User = require('../models/User'); // Import User database model to load account metadata.
 const { sendApprovalEmail, sendRejectionEmail } = require('../utils/emailService'); // Import email actions from utility provider.
-const { createNotification } = require('../utils/notifications'); // Import notifications creation utility.
+const { createNotification, notifyAllWithRole } = require('../utils/notifications'); // Import notifications creation utility and broadcast helper.
 
 // Create a GET route at path / to load all registered students.
 router.get('/', protect, requireRole('hr'), async (req, res) => { // Setup GET / with protections.
@@ -115,6 +115,39 @@ router.put('/:id/approve', protect, requireRole('hr'), async (req, res) => { // 
       '/student/dashboard', // Link to student dashboard.
       'approval' // Set notification type as approval.
     ); // Close createNotification call.
+    
+    // Notify the first department supervisor about the new student assignment.
+    try { // Start error handling block for supervisor notification.
+      // Map department name to supervisor role for notification targeting.
+      const departmentToRoleMap = { // Create mapping from department to supervisor role.
+        'Front Office': 'supervisor_fo', // Map Front Office department to FO supervisor role.
+        'Housekeeping': 'supervisor_hk', // Map Housekeeping department to HK supervisor role.
+        'Kitchen': 'supervisor_kt', // Map Kitchen department to KT supervisor role.
+        'F&B Service': 'supervisor_fb' // Map F&B Service department to FB supervisor role.
+      }; // Close department to role mapping.
+      
+      // Get supervisor role for the starting department.
+      const supervisorRole = departmentToRoleMap[currentDepartment]; // Look up supervisor role for current department.
+      
+      // If supervisor role exists, send notification to all supervisors with that role.
+      if (supervisorRole) { // Check if we found a valid supervisor role.
+        // Populate student user data to get student name for notification message.
+        const populatedStudent = await Student.findById(studentId).populate('userId', 'fullName'); // Find student and populate user name.
+        const studentName = populatedStudent && populatedStudent.userId ? populatedStudent.userId.fullName : 'A student'; // Get name or fallback.
+        
+        // Send notification to all supervisors with the target department role using notifyAllWithRole helper.
+        await notifyAllWithRole(
+          supervisorRole, // Target supervisor role (e.g. supervisor_hk).
+          'New Student Assigned', // Notification title.
+          `${studentName} has been assigned to your department: ${currentDepartment}`, // Message with student name and department.
+          '/supervisor/students', // Link to supervisor students list page.
+          'application' // Notification type as application.
+        ); // Close notifyAllWithRole call.
+        console.log(`[Application Approval] Notified ${supervisorRole} about new student assignment`); // Log successful notification.
+      } // Close supervisor role check.
+    } catch (notifErr) { // Catch notification errors to prevent blocking the approval.
+      console.error('[Application Approval] Failed to notify supervisor (non-fatal):', notifErr.message); // Log error but continue.
+    } // Close supervisor notification try-catch block.
 
     const user = await User.findById(student.userId); // Find User doc matching verified credential credentials.
     if (user && user.email) { // Ensure we have found user containing emails.
@@ -200,7 +233,7 @@ router.put('/:id/toggle-grading', protect, requireRole('hr'), async (req, res) =
 router.put('/:id/next-department', protect, requireRole('hr'), async (req, res) => { // Setup PUT /:id/next-department with HR protection.
   try { // Start handling logic within safety blocks.
     const studentId = req.params.id; // Extract student ID from URL parameters.
-    const student = await Student.findById(studentId); // Find student document by ID from database.
+    const student = await Student.findById(studentId).populate('userId', 'fullName'); // Find student document by ID and populate user data for notification.
     if (!student) { // Check if student exists in database.
       return res.status(404).json({ message: "student not found" }); // Return 404 if student doesn't exist.
     } // End student existence check.
@@ -217,6 +250,44 @@ router.put('/:id/next-department', protect, requireRole('hr'), async (req, res) 
     if (currentIndex === student.departmentRotationOrder.length - 1) { // If current index is last position.
       return res.status(400).json({ message: "student has already completed all departments in rotation" }); // Return error message.
     } // End completion check.
+    
+    // VALIDATION: Check that current department supervisor has submitted evaluation score before allowing advancement.
+    const SupervisorScore = require('../models/SupervisorScore'); // Import SupervisorScore model for checking submitted scores.
+    const currentDepartment = student.currentDepartment; // Get current department name from student record.
+    
+    // Query for a submitted supervisor score for this student in current department.
+    const submittedScore = await SupervisorScore.findOne({
+      studentId: studentId, // Match student ID.
+      department: currentDepartment, // Match current department.
+      isSubmitted: true // Ensure score is submitted (locked).
+    }).populate('supervisorId', 'fullName'); // Populate supervisor name for error message.
+    
+    // If no submitted score found, block the department advancement.
+    if (!submittedScore) { // Check if supervisor has not yet submitted evaluation.
+      // Map department to supervisor role to find supervisor name for error message.
+      const departmentToRoleMap = { // Create mapping for supervisor role lookup.
+        'Front Office': 'supervisor_fo', // Front Office department role.
+        'Housekeeping': 'supervisor_hk', // Housekeeping department role.
+        'Kitchen': 'supervisor_kt', // Kitchen department role.
+        'F&B Service': 'supervisor_fb' // F&B Service department role.
+      }; // Close mapping.
+      
+      const supervisorRole = departmentToRoleMap[currentDepartment]; // Get supervisor role for current department.
+      
+      // Find supervisor user to get their name for error message.
+      let supervisorName = `the ${currentDepartment} supervisor`; // Default supervisor name fallback.
+      if (supervisorRole) { // If we found a valid supervisor role.
+        const supervisorUser = await User.findOne({ role: supervisorRole }); // Find user with supervisor role.
+        if (supervisorUser) { // If supervisor user found.
+          supervisorName = supervisorUser.fullName; // Use supervisor's full name.
+        } // End supervisor user check.
+      } // End supervisor role check.
+      
+      // Return 400 error with clear message about missing evaluation.
+      return res.status(400).json({ 
+        message: `Cannot advance — ${supervisorName} has not yet submitted an evaluation for ${currentDepartment}. Please ensure the supervisor completes their evaluation before moving to the next department.`
+      }); // Return validation error with supervisor and department information.
+    } // End score submission validation check.
     
     // Add current department to completed departments array before moving to next.
     if (!student.completedDepartments.includes(student.currentDepartment)) { // Check if current department not already in completed array.
@@ -237,6 +308,39 @@ router.put('/:id/next-department', protect, requireRole('hr'), async (req, res) 
       '/student/dashboard', // Link to student dashboard.
       'rotation' // Set notification type as rotation.
     ); // Close createNotification call.
+    
+    // Notify the new department supervisor about the incoming student assignment.
+    try { // Start error handling block for supervisor notification.
+      // Map department name to supervisor role for notification targeting.
+      const departmentToRoleMap = { // Create reverse mapping from department to supervisor role.
+        'Front Office': 'supervisor_fo', // Map Front Office department to FO supervisor role.
+        'Housekeeping': 'supervisor_hk', // Map Housekeeping department to HK supervisor role.
+        'Kitchen': 'supervisor_kt', // Map Kitchen department to KT supervisor role.
+        'F&B Service': 'supervisor_fb' // Map F&B Service department to FB supervisor role.
+      }; // Close department to role mapping.
+      
+      // Get supervisor role for the new department.
+      const supervisorRole = departmentToRoleMap[nextDepartment]; // Look up supervisor role for next department.
+      
+      // If supervisor role exists, send notification to all supervisors with that role.
+      if (supervisorRole) { // Check if we found a valid supervisor role.
+        // Populate student user data to get student name for notification message.
+        const populatedStudent = await Student.findById(studentId).populate('userId', 'fullName'); // Find student and populate user name.
+        const studentName = populatedStudent && populatedStudent.userId ? populatedStudent.userId.fullName : 'A student'; // Get name or fallback.
+        
+        // Send notification to all supervisors with the target department role using notifyAllWithRole helper.
+        await notifyAllWithRole(
+          supervisorRole, // Target supervisor role (e.g. supervisor_hk).
+          'New Student Assigned', // Notification title.
+          `${studentName} has been assigned to your department: ${nextDepartment}`, // Message with student name and department.
+          '/supervisor/students', // Link to supervisor students list page.
+          'rotation' // Notification type as rotation.
+        ); // Close notifyAllWithRole call.
+        console.log(`[Department Rotation] Notified ${supervisorRole} about new student assignment`); // Log successful notification.
+      } // Close supervisor role check.
+    } catch (notifErr) { // Catch notification errors to prevent blocking the rotation update.
+      console.error('[Department Rotation] Failed to notify supervisor (non-fatal):', notifErr.message); // Log error but continue.
+    } // Close supervisor notification try-catch block.
     
     return res.status(200).json({ // Return success response with updated student data.
       message: "student moved to next department successfully", // Success message.

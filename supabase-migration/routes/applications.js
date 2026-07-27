@@ -15,7 +15,7 @@ const { protect, requireRole } = require('./utils/authMiddleware');
 
 // Import shared utilities from local utils and live cloudinary config
 const { sendApprovalEmail, sendRejectionEmail } = require('./utils/emailService');
-const { createNotification } = require('./utils/notifications');
+const { createNotification, notifyAllWithRole } = require('./utils/notifications');
 const { cloudinary } = require('../../rori-hotel/server/config/cloudinary');
 
 // ============================================================================
@@ -36,7 +36,14 @@ router.get('/', protect, requireRole('hr'), async (req, res) => {
       return res.status(500).json({ message: "Internal server error" });
     }
     
-    return res.status(200).json(students ? students.map(s => toCamelCase(s)) : []);
+    // Add _id alias for MongoDB compatibility (frontend expects _id)
+    const studentsWithId = students ? students.map(s => {
+      const camelStudent = toCamelCase(s);
+      camelStudent._id = camelStudent.id; // Add _id alias
+      return camelStudent;
+    }) : [];
+    
+    return res.status(200).json(studentsWithId);
     
   } catch (error) {
     console.error('Error fetching applications for HR list:', error);
@@ -150,7 +157,7 @@ router.put('/:id/approve', protect, requireRole('hr'), async (req, res) => {
       return res.status(500).json({ message: "Internal server error" });
     }
     
-    // Create notification
+    // Create notification for student
     await createNotification(
       student.userId.id,
       'Internship Approved',
@@ -158,6 +165,42 @@ router.put('/:id/approve', protect, requireRole('hr'), async (req, res) => {
       '/student/dashboard',
       'approval'
     );
+    
+    // Notify supervisor of new student assignment
+    const supervisorRoleMap = {
+      'Front Office': 'supervisor_fo',
+      'Housekeeping': 'supervisor_hk',
+      'Kitchen': 'supervisor_kt',
+      'F&B Service': 'supervisor_fb'
+    };
+    
+    const supervisorRole = supervisorRoleMap[currentDepartment];
+    const assignmentDate = new Date().toLocaleDateString('en-US', { 
+      year: 'numeric', 
+      month: 'short', 
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+    
+    console.log(`[Approval] Current department: "${currentDepartment}"`);
+    console.log(`[Approval] Mapped supervisor role: "${supervisorRole}"`);
+    console.log(`[Approval] Student name: "${student.userId.full_name}"`);
+    console.log(`[Approval] Assignment time: "${assignmentDate}"`);
+    
+    if (supervisorRole) {
+      console.log(`[Approval] Notifying supervisors with role: ${supervisorRole}`);
+      await notifyAllWithRole(
+        supervisorRole,
+        'New Student Assigned',
+        `${student.userId.full_name} has been assigned to the ${currentDepartment} department on ${assignmentDate}. Please review their profile and prepare evaluation criteria.`,
+        '/supervisor/students',
+        'application'
+      );
+      console.log(`[Approval] Supervisor notification sent successfully`);
+    } else {
+      console.warn(`[Approval] No supervisor role found for department: ${currentDepartment}`);
+    }
     
     // Send email
     if (student.userId && student.userId.email) {
@@ -326,6 +369,45 @@ router.put('/:id/next-department', protect, requireRole('hr'), async (req, res) 
       return res.status(400).json({ message: "student has already completed all departments in rotation" });
     }
     
+    // VALIDATION: Check that current department supervisor has submitted evaluation score
+    const currentDepartment = student.current_department;
+    
+    const { data: submittedScore, error: scoreError } = await supabase
+      .from('supervisor_scores')
+      .select('*, supervisor:users!supervisor_scores_supervisor_id_fkey(full_name)')
+      .eq('student_id', studentId)
+      .eq('department', currentDepartment)
+      .maybeSingle();
+    
+    if (!submittedScore) {
+      // Get supervisor name for error message
+      const supervisorRoleMap = {
+        'Front Office': 'supervisor_fo',
+        'Housekeeping': 'supervisor_hk',
+        'Kitchen': 'supervisor_kt',
+        'F&B Service': 'supervisor_fb'
+      };
+      
+      const supervisorRole = supervisorRoleMap[currentDepartment];
+      let supervisorName = `the ${currentDepartment} supervisor`;
+      
+      if (supervisorRole) {
+        const { data: supervisorUser } = await supabase
+          .from('users')
+          .select('full_name')
+          .eq('role', supervisorRole)
+          .maybeSingle();
+        
+        if (supervisorUser) {
+          supervisorName = supervisorUser.full_name;
+        }
+      }
+      
+      return res.status(400).json({ 
+        message: `Cannot advance — ${supervisorName} has not yet submitted an evaluation for ${currentDepartment}. Please ensure the supervisor completes their evaluation before moving to the next department.`
+      });
+    }
+    
     // Build new completed departments array
     const completedDepartments = student.completed_departments || [];
     if (!completedDepartments.includes(student.current_department)) {
@@ -351,7 +433,7 @@ router.put('/:id/next-department', protect, requireRole('hr'), async (req, res) 
       return res.status(500).json({ message: "Internal server error" });
     }
     
-    // Create notification
+    // Create notification for student
     await createNotification(
       student.user_id,
       'Department Rotation Update',
@@ -359,6 +441,63 @@ router.put('/:id/next-department', protect, requireRole('hr'), async (req, res) 
       '/student/dashboard',
       'rotation'
     );
+    
+    // Notify supervisor of new student arrival in next department
+    console.log(`[Next Department] ======= DEPARTMENT ROTATION NOTIFICATION =======`);
+    console.log(`[Next Department] Student ID: ${studentId}`);
+    console.log(`[Next Department] Current department was: "${currentDepartment}"`);
+    console.log(`[Next Department] Next department: "${nextDepartment}"`);
+    console.log(`[Next Department] Department rotation order:`, student.department_rotation_order);
+    console.log(`[Next Department] Completed departments count: ${completedDepartments.length}`);
+    
+    const supervisorRoleMap = {
+      'Front Office': 'supervisor_fo',
+      'Housekeeping': 'supervisor_hk',
+      'Kitchen': 'supervisor_kt',
+      'F&B Service': 'supervisor_fb',
+      'Food & Beverage': 'supervisor_fb'  // Alternative name
+    };
+    
+    const supervisorRole = supervisorRoleMap[nextDepartment];
+    const rotationDate = new Date().toLocaleDateString('en-US', { 
+      year: 'numeric', 
+      month: 'short', 
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+    
+    console.log(`[Next Department] Mapped supervisor role: "${supervisorRole}"`);
+    console.log(`[Next Department] Rotation time: "${rotationDate}"`);
+    console.log(`[Next Department] Available role mappings:`, Object.keys(supervisorRoleMap));
+    
+    if (supervisorRole) {
+      // Get student name for notification
+      const { data: userData } = await supabase
+        .from('users')
+        .select('full_name')
+        .eq('id', student.user_id)
+        .single();
+      
+      const studentName = userData?.full_name || 'A student';
+      console.log(`[Next Department] Student name: "${studentName}"`);
+      console.log(`[Next Department] Notifying supervisors with role: ${supervisorRole}`);
+      
+      await notifyAllWithRole(
+        supervisorRole,
+        'Student Rotated to Your Department',
+        `${studentName} has rotated into the ${nextDepartment} department on ${rotationDate}. They have completed ${completedDepartments.length} department(s). Please begin their evaluation.`,
+        '/supervisor/students',
+        'application'
+      );
+      console.log(`[Next Department] Supervisor notification sent successfully`);
+    } else {
+      console.error(`[Next Department] ❌ NO SUPERVISOR ROLE FOUND!`);
+      console.error(`[Next Department] Next department was: "${nextDepartment}"`);
+      console.error(`[Next Department] This department name doesn't match any key in supervisorRoleMap`);
+      console.error(`[Next Department] Available keys:`, Object.keys(supervisorRoleMap));
+    }
+    console.log(`[Next Department] ======= END NOTIFICATION =======`);
     
     return res.status(200).json({
       message: "student moved to next department successfully",

@@ -28,6 +28,15 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
     autoRefreshToken: false,  // We're not using Supabase auth sessions
     persistSession: false,     // No session persistence needed
     detectSessionInUrl: false  // Not using OAuth flows
+  },
+  db: {
+    schema: 'public'
+  },
+  global: {
+    headers: {
+      'apikey': SUPABASE_SERVICE_ROLE_KEY,
+      'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`
+    }
   }
 });
 

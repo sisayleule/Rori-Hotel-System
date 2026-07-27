@@ -17,34 +17,53 @@ const { protect, requireRole } = require('./utils/authMiddleware');
 const { sendNewMessageEmail } = require('./utils/emailService');
 const { createNotification } = require('./utils/notifications');
 
+// Helper function to transform message for frontend compatibility
+// MongoDB Message model used 'body' field, Postgres uses 'message' field
+// This aliases 'message' to 'body' to maintain API contract
+const transformMessageForFrontend = (msg) => {
+  const camelCased = toCamelCase(msg);
+  return {
+    ...camelCased,
+    body: camelCased.message || msg.message  // Alias message → body
+  };
+};
+
 // ============================================================================
-// GET /api/messages/thread/hr - Get student's thread with HR
+// GET /api/messages/thread/hr - Get student's OR college manager's thread with HR
 // ============================================================================
-router.get('/thread/hr', protect, requireRole('student'), async (req, res) => {
+router.get('/thread/hr', protect, requireRole('student', 'college_manager'), async (req, res) => {
   try {
     const currentUserId = req.user.userId;
     
-    // Find HR user
-    const { data: hrUser, error: hrError } = await supabase
+    // Find HR user (use array query instead of .single() for reliability)
+    const { data: hrUsers, error: hrError } = await supabase
       .from('users')
       .select('id')
-      .eq('role', 'hr')
-      .limit(1)
-      .single();
+      .eq('role', 'hr');
     
-    if (hrError || !hrUser) {
+    console.log('[/thread/hr] HR query result - hrUsers:', hrUsers);
+    console.log('[/thread/hr] HR query result - hrError:', hrError);
+    console.log('[/thread/hr] HR query result - hrUsers type:', typeof hrUsers);
+    console.log('[/thread/hr] HR query result - hrUsers length:', hrUsers?.length);
+    
+    if (hrError || !hrUsers || hrUsers.length === 0) {
+      console.error('[/thread/hr] HR user lookup failed:', hrError);
       return res.status(404).json({ message: "HR account not found" });
     }
     
+    const hrUser = hrUsers[0]; // Get first HR user
+    
     // Get all messages between student and HR
+    const orQuery = `and(sender_id.eq.${currentUserId},receiver_id.eq.${hrUser.id}),and(sender_id.eq.${hrUser.id},receiver_id.eq.${currentUserId})`;
+    
     const { data: messages, error: messagesError } = await supabase
       .from('messages')
       .select('*')
-      .or(`and(sender_id.eq.${currentUserId},receiver_id.eq.${hrUser.id}),and(sender_id.eq.${hrUser.id},receiver_id.eq.${currentUserId})`)
+      .or(orQuery)
       .order('created_at', { ascending: true });
     
     if (messagesError) {
-      console.error('Error fetching messages:', messagesError);
+      console.error('[/thread/hr] Error fetching messages:', messagesError);
       return res.status(500).json({ message: "Could not retrieve thread" });
     }
     
@@ -56,13 +75,19 @@ router.get('/thread/hr', protect, requireRole('student'), async (req, res) => {
       .eq('receiver_id', currentUserId)
       .eq('is_read', false);
     
+    console.log('[/thread/hr] ===== RESPONSE DATA =====');
+    console.log('[/thread/hr] Number of messages:', messages?.length || 0);
+    console.log('[/thread/hr] Full messages array:', JSON.stringify(messages, null, 2));
+    console.log('[/thread/hr] After transform:', JSON.stringify(messages ? messages.map(transformMessageForFrontend) : [], null, 2));
+    console.log('[/thread/hr] ========================');
+    
     return res.status(200).json({
-      messages: messages ? messages.map(m => toCamelCase(m)) : [],
+      messages: messages ? messages.map(transformMessageForFrontend) : [],
       hrUserId: hrUser.id
     });
     
   } catch (error) {
-    console.error('Error in HR thread fetch:', error);
+    console.error('[/thread/hr] Error:', error);
     return res.status(500).json({ message: "Could not retrieve thread" });
   }
 });
@@ -79,7 +104,7 @@ router.get('/threads', protect, requireRole('hr'), async (req, res) => {
       .from('messages')
       .select('*')
       .or(`sender_id.eq.${currentUserId},receiver_id.eq.${currentUserId}`)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false});
     
     if (messagesError) {
       console.error('Error fetching messages:', messagesError);
@@ -135,6 +160,62 @@ router.get('/threads', protect, requireRole('hr'), async (req, res) => {
 });
 
 // ============================================================================
+// GET /api/messages/college-manager-threads - Get all college manager threads (HR only)
+// ============================================================================
+router.get('/college-manager-threads', protect, requireRole('hr'), async (req, res) => {
+  try {
+    // Get all college managers
+    const { data: collegeManagers, error: managersError } = await supabase
+      .from('users')
+      .select('id, full_name, email')
+      .eq('role', 'college_manager')
+      .order('full_name', { ascending: true });
+    
+    if (managersError) {
+      console.error('Error fetching college managers:', managersError);
+      return res.status(500).json({ message: "Could not fetch college managers" });
+    }
+    
+    const currentUserId = req.user.userId;
+    const threads = [];
+    
+    // For each college manager, get last message and unread count
+    for (const manager of collegeManagers || []) {
+      // Get last message between HR and this manager
+      const { data: messages, error: messagesError } = await supabase
+        .from('messages')
+        .select('*')
+        .or(`and(sender_id.eq.${currentUserId},receiver_id.eq.${manager.id}),and(sender_id.eq.${manager.id},receiver_id.eq.${currentUserId})`)
+        .order('created_at', { ascending: false })
+        .limit(1);
+      
+      // Count unread messages from this manager
+      const { count: unreadCount, error: countError } = await supabase
+        .from('messages')
+        .select('*', { count: 'exact', head: true })
+        .eq('sender_id', manager.id)
+        .eq('receiver_id', currentUserId)
+        .eq('is_read', false);
+      
+      threads.push({
+        otherUserId: manager.id,
+        fullName: manager.full_name,
+        email: manager.email,
+        role: 'college_manager',
+        lastMessage: messages && messages.length > 0 ? messages[0] : null,
+        unreadCount: unreadCount || 0
+      });
+    }
+    
+    return res.status(200).json(threads.map(thread => toCamelCase(thread)));
+    
+  } catch (err) {
+    console.error('Error fetching college manager threads:', err);
+    return res.status(500).json({ message: "Could not fetch college manager threads" });
+  }
+});
+
+// ============================================================================
 // GET /api/messages/thread/:userId - Get specific thread
 // ============================================================================
 router.get('/thread/:userId', protect, requireRole('hr', 'student'), async (req, res) => {
@@ -158,9 +239,14 @@ router.get('/thread/:userId', protect, requireRole('hr', 'student'), async (req,
       return res.status(403).json({ message: "Students can only open HR message threads" });
     }
     
-    // MANUAL AUTHORIZATION - HR can only message students
-    if (req.user.role === 'hr' && otherUser.role !== 'student') {
-      return res.status(403).json({ message: "HR can only open student message threads" });
+    // MANUAL AUTHORIZATION - College managers can only message HR
+    if (req.user.role === 'college_manager' && otherUser.role !== 'hr') {
+      return res.status(403).json({ message: "College managers can only message HR" });
+    }
+    
+    // MANUAL AUTHORIZATION - HR can message students and college managers
+    if (req.user.role === 'hr' && otherUser.role !== 'student' && otherUser.role !== 'college_manager') {
+      return res.status(403).json({ message: "HR can only message students and college managers" });
     }
     
     // Get all messages between these two users
@@ -183,7 +269,7 @@ router.get('/thread/:userId', protect, requireRole('hr', 'student'), async (req,
       .eq('receiver_id', currentUserId)
       .eq('is_read', false);
     
-    return res.status(200).json(messages ? messages.map(m => toCamelCase(m)) : []);
+    return res.status(200).json(messages ? messages.map(transformMessageForFrontend) : []);
     
   } catch (err) {
     console.error('Error in loaded thread retrieval:', err);
@@ -194,7 +280,7 @@ router.get('/thread/:userId', protect, requireRole('hr', 'student'), async (req,
 // ============================================================================
 // POST /api/messages - Send a new message
 // ============================================================================
-router.post('/', protect, requireRole('hr', 'student'), async (req, res) => {
+router.post('/', protect, requireRole('hr', 'student', 'college_manager'), async (req, res) => {
   try {
     const receiverId = req.body.receiverId;
     const body = req.body.body;
@@ -229,9 +315,14 @@ router.post('/', protect, requireRole('hr', 'student'), async (req, res) => {
       return res.status(403).json({ message: "Students can only message HR" });
     }
     
-    // MANUAL AUTHORIZATION - HR can only message students
-    if (senderUser.role === 'hr' && receiverUser.role !== 'student') {
-      return res.status(403).json({ message: "HR can only message students" });
+    // MANUAL AUTHORIZATION - College managers can only message HR
+    if (senderUser.role === 'college_manager' && receiverUser.role !== 'hr') {
+      return res.status(403).json({ message: "College managers can only message HR" });
+    }
+    
+    // MANUAL AUTHORIZATION - HR can message students and college managers
+    if (senderUser.role === 'hr' && receiverUser.role !== 'student' && receiverUser.role !== 'college_manager') {
+      return res.status(403).json({ message: "HR can only message students and college managers" });
     }
     
     // Create message
@@ -254,7 +345,11 @@ router.post('/', protect, requireRole('hr', 'student'), async (req, res) => {
     
     // Create notification for receiver
     try {
-      const link = receiverUser.role === 'hr' ? '/hr/messages' : '/student/messages';
+      const link = receiverUser.role === 'hr' 
+        ? '/hr/messages' 
+        : receiverUser.role === 'college_manager'
+          ? '/college-manager/messages'
+          : '/student/messages';
       await createNotification(
         receiverId,
         'New Message',
@@ -275,7 +370,7 @@ router.post('/', protect, requireRole('hr', 'student'), async (req, res) => {
       }
     }
     
-    return res.status(201).json(toCamelCase(savedMessage));
+    return res.status(201).json(transformMessageForFrontend(savedMessage));
     
   } catch (err) {
     console.error('Error sending message:', err);

@@ -26,7 +26,7 @@
 4. **Run this query to reset the password** (replace `<USER_ID>` with the UUID you copied):
    ```sql
    SELECT update_auth_password(
-     '<USER_ID>',
+     'dba5544a-1669-46e7-80cf-16f0c831348c',
      '$2b$10$rKz5vYxH0mLqVPQKZGx5D.FwF3PxXBqY7Gj4LHqW5O.wEV6k8.K2e'
    );
    ```
@@ -46,6 +46,8 @@
    ```
 
 ---
+
+
 
 ## Expected Test Output
 

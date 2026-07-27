@@ -13,11 +13,8 @@ FROM information_schema.columns
 WHERE table_schema = 'public' AND table_name = 'students' 
 ORDER BY ordinal_position;
 
--- 3. SUPERVISOR_SCORES
-SELECT 'SUPERVISOR_SCORES' as table_name, column_name, data_type, is_nullable, column_default
-FROM information_schema.columns 
-WHERE table_schema = 'public' AND table_name = 'supervisor_scores' 
-ORDER BY ordinal_position;
+
+
 
 -- 4. FINAL_RESULTS
 SELECT 'FINAL_RESULTS' as table_name, column_name, data_type, is_nullable, column_default
@@ -48,3 +45,4 @@ SELECT 'JOURNAL_ENTRIES' as table_name, column_name, data_type, is_nullable, col
 FROM information_schema.columns 
 WHERE table_schema = 'public' AND table_name = 'journal_entries' 
 ORDER BY ordinal_position;
+

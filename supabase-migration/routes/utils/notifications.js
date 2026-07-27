@@ -49,23 +49,35 @@ const createNotification = async (userId, title, message, link = '', type = 'app
  */
 const notifyAllWithRole = async (role, title, message, link = '', type = 'application') => { // Accept all broadcast parameters.
   try { // Start error handling block.
+    console.log(`[notifyAllWithRole] Starting notification for role: ${role}`);
+    console.log(`[notifyAllWithRole] Title: "${title}"`);
+    console.log(`[notifyAllWithRole] Message: "${message}"`);
+    
     // Find all users with the specified role using Supabase
     const { data: users, error: usersError } = await supabase
       .from('users')
-      .select('id')
+      .select('id, full_name, email')
       .eq('role', role); // Find all users with the specified role.
     
     if (usersError) {
-      console.error(`[Notification] Error fetching users with role ${role}:`, usersError);
+      console.error(`[notifyAllWithRole] Error fetching users with role ${role}:`, usersError);
       return;
+    }
+    
+    console.log(`[notifyAllWithRole] Found ${users?.length || 0} users with role ${role}`);
+    if (users && users.length > 0) {
+      console.log(`[notifyAllWithRole] Users:`, users.map(u => `${u.full_name} (${u.email})`).join(', '));
     }
     
     // Create notification for each user
     for (const targetUser of users || []) { // Loop through each user.
+      console.log(`[notifyAllWithRole] Creating notification for user: ${targetUser.full_name} (${targetUser.id})`);
       await createNotification(targetUser.id, title, message, link, type); // Create notification for each user.
     } // Close loop.
+    
+    console.log(`[notifyAllWithRole] Completed notification for role: ${role}`);
   } catch (err) { // Catch any errors.
-    console.error(`[Notification] Broadcast to role ${role} failed:`, err); // Log error silently.
+    console.error(`[notifyAllWithRole] Broadcast to role ${role} failed:`, err); // Log error silently.
   } // Close try-catch block.
 }; // Close function definition.
 

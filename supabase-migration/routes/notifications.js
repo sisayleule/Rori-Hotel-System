@@ -30,7 +30,14 @@ router.get('/', protect, async (req, res) => {
       return res.status(500).json({ message: 'Failed to fetch notifications' });
     }
     
-    res.status(200).json(notifications ? notifications.map(n => toCamelCase(n)) : []);
+    // Add _id alias for MongoDB compatibility (frontend expects _id)
+    const notificationsWithId = notifications ? notifications.map(n => {
+      const camelNotif = toCamelCase(n);
+      camelNotif._id = camelNotif.id; // Add _id alias
+      return camelNotif;
+    }) : [];
+    
+    res.status(200).json(notificationsWithId);
     
   } catch (error) {
     console.error('[Notifications] Error fetching notifications:', error);

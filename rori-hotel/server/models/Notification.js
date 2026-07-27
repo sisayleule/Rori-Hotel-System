@@ -21,7 +21,7 @@ const notificationSchema = new mongoose.Schema(
     type: { // Define the notification category used to display appropriate icons and styling.
       type: String, // Store as text string representing the notification category.
       required: true, // This field is mandatory to categorize notifications properly.
-      enum: ['message', 'application', 'approval', 'rejection', 'score', 'result', 'feedback', 'attendance'] // Restrict to these exact notification types.
+      enum: ['message', 'application', 'approval', 'rejection', 'score', 'result', 'feedback', 'attendance', 'rotation'] // Restrict to these exact notification types including rotation for department changes.
     }, // Close type field definition.
     isRead: { // Define boolean flag tracking whether the user has viewed this notification.
       type: Boolean, // Store as true or false value.

@@ -684,6 +684,7 @@ router.get('/all', protect, requireRole('hr'), async (req, res) => {
     // Get student details for users with student role
     const usersWithDetails = await Promise.all(allUsers.map(async (user) => {
       const userCamel = toCamelCase(user);
+      userCamel._id = userCamel.id; // Add _id alias for MongoDB compatibility
       
       if (user.role === 'student') {
         const { data: student } = await supabase

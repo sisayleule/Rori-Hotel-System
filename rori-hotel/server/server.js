@@ -64,6 +64,8 @@ const usersRoutes = require('./routes/users'); // Load user settings routes for 
 const journalRoutes = require('./routes/journal'); // Load journal routes for student daily journal entries and HR review.
 // IMPORT RESULTS ROUTER FOR CERTIFICATE DOWNLOADS
 const resultsRoutes = require('./routes/results'); // Load results routes for certificate downloads and regeneration.
+// IMPORT COLLEGE MANAGER ROUTER FOR COLLEGE MANAGER DASHBOARD AND STUDENT MANAGEMENT
+const collegeManagerRoutes = require('./routes/college-manager'); // Load college manager routes for dashboard and student viewing.
 // Determine if we are running in production - backend runs on Render, frontend on Vercel (separate deployments).
 const isProduction = process.env.NODE_ENV === 'production';
 // Instantiate an express application instance which will serve as our primary web routing and middleware engine.
@@ -131,6 +133,8 @@ app.use('/api/users', usersRoutes); // Mount users settings router.
 app.use('/api/journal', journalRoutes); // Mount journal router for journal entry creation and retrieval.
 // Register the results routing engine on /api/results for certificate downloads and regeneration.
 app.use('/api/results', resultsRoutes); // Mount results router for certificate access endpoints.
+// Register the college manager routing engine on /api/college-manager for college manager dashboard and student management.
+app.use('/api/college-manager', collegeManagerRoutes); // Mount college manager router for dashboard statistics and student viewing.
 
 // Serve student uploads folder as static - needed for internship letter downloads.
 app.use('/uploads', express.static(path.resolve(__dirname, 'uploads')));

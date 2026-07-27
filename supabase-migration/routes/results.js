@@ -46,7 +46,7 @@ router.get('/:studentId/certificate', protect, async (req, res) => {
       .from('students')
       .select(`
         *,
-        userId:users!students_user_id_fkey(id, full_name, student_id_number)
+        userId:users!students_user_id_fkey(id, full_name)
       `)
       .eq('id', studentId)
       .single();
@@ -146,7 +146,7 @@ router.post('/:studentId/regenerate-certificate', protect, requireRole('hr'), as
       .from('students')
       .select(`
         *,
-        userId:users!students_user_id_fkey(id, full_name, email, student_id_number)
+        userId:users!students_user_id_fkey(id, full_name, email)
       `)
       .eq('id', studentId)
       .single();
@@ -206,7 +206,7 @@ router.post('/:studentId/regenerate-certificate', protect, requireRole('hr'), as
     const certificateData = {
       studentName: studentDoc.userId.full_name,
       universityName: studentDoc.university_name || 'University',
-      studentIdNumber: studentDoc.userId.student_id_number || studentDoc.id.substring(0, 8).toUpperCase(),
+      studentIdNumber: studentDoc.student_id_number || studentDoc.id.substring(0, 8).toUpperCase(),
       internshipPeriod: {
         startDate: studentDoc.start_date ? new Date(studentDoc.start_date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : 'N/A',
         endDate: studentDoc.end_date ? new Date(studentDoc.end_date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : 'N/A'
@@ -219,7 +219,7 @@ router.post('/:studentId/regenerate-certificate', protect, requireRole('hr'), as
         : 'Completed internship successfully.',
       badges: badges,
       generatedDate: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
-      certificateId: `CERT-${studentDoc.userId.student_id_number || studentDoc.id.substring(0, 8).toUpperCase()}-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`
+      certificateId: `CERT-${studentDoc.student_id_number || studentDoc.id.substring(0, 8).toUpperCase()}-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`
     };
     
     // Generate new certificate

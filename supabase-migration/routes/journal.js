@@ -21,8 +21,12 @@ router.post('/', protect, async (req, res) => {
     const { title, content, department, mood, date } = req.body;
     const userId = req.user.userId;
     
+    console.log('[Journal POST] Received request from userId:', userId);
+    console.log('[Journal POST] Request body:', { title, content, department, mood, date, dateType: typeof date });
+    
     // Validate required fields
     if (!title || !content || !date) {
+      console.log('[Journal POST] Validation failed - missing fields');
       return res.status(400).json({ message: 'Title, content, and date are required' });
     }
     
@@ -34,29 +38,38 @@ router.post('/', protect, async (req, res) => {
       .single();
     
     if (studentError || !student) {
+      console.error('[Journal POST] Student lookup error:', studentError);
       return res.status(404).json({ message: 'Student profile not found' });
     }
+    
+    console.log('[Journal POST] Found student:', student.id, 'current_department:', student.current_department);
+    
+    // Prepare insert data
+    const insertData = {
+      student_id: student.id,
+      entry_date: date,
+      title: title,
+      content: content,
+      department: department || student.current_department || '',
+      mood: mood || 'okay'
+    };
+    
+    console.log('[Journal POST] Attempting insert with data:', insertData);
     
     // Create journal entry
     const { data: newJournal, error: insertError } = await supabase
       .from('journal_entries')
-      .insert({
-        student_id: student.id,
-        date: date,
-        title: title,
-        content: content,
-        department: department || student.current_department || '',
-        mood: mood || 'okay'
-      })
+      .insert(insertData)
       .select()
       .single();
     
     if (insertError) {
-      console.error('[Journal] Error creating entry:', insertError);
-      return res.status(500).json({ message: 'Server error creating journal entry' });
+      console.error('[Journal POST] Insert error:', insertError);
+      console.error('[Journal POST] Insert error details:', JSON.stringify(insertError, null, 2));
+      return res.status(500).json({ message: 'Server error creating journal entry', error: insertError.message });
     }
     
-    console.log('[Journal] New entry created for student:', student.id, 'on date:', date);
+    console.log('[Journal POST] New entry created successfully:', newJournal.id, 'for student:', student.id);
     
     return res.status(201).json({
       message: 'Journal entry created successfully',
@@ -64,7 +77,16 @@ router.post('/', protect, async (req, res) => {
     });
     
   } catch (error) {
-    console.error('[Journal] Error creating entry:', error.message);
+    console.error('[Journal POST] Caught exception:', error.message);
+    console.error('[Journal POST] Full error object:', JSON.stringify(error, null, 2));
+    console.error('[Journal POST] Stack trace:', error.stack);
+    console.error('[Journal POST] Error details:', {
+      name: error.name,
+      message: error.message,
+      code: error.code,
+      details: error.details,
+      hint: error.hint
+    });
     return res.status(500).json({ message: 'Server error creating journal entry' });
   }
 });
@@ -92,7 +114,7 @@ router.get('/my-entries', protect, async (req, res) => {
       .from('journal_entries')
       .select('*')
       .eq('student_id', student.id)
-      .order('date', { ascending: false })
+      .order('entry_date', { ascending: false })
       .order('created_at', { ascending: false });
     
     if (journalsError) {
@@ -127,7 +149,7 @@ router.get('/student/:studentId', protect, async (req, res) => {
       .from('journal_entries')
       .select('*')
       .eq('student_id', studentId)
-      .order('date', { ascending: false })
+      .order('entry_date', { ascending: false })
       .order('created_at', { ascending: false });
     
     if (journalsError) {

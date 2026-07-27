@@ -91,6 +91,20 @@ router.post('/register', authLimiter, handleUpload, async (req, res) => {
       collegeName = ''
     } = req.body;
     
+    // IMPORTANT: Map university_name to college_name if it matches a managed college
+    // The frontend form only has "University Name" field, but we need college_name
+    // for the dual-gate college manager approval workflow
+    let effectiveCollegeName = collegeName; // Start with explicit collegeName if provided
+    
+    if (!effectiveCollegeName && universityName) {
+      // Check if university_name matches a managed college
+      const managedColleges = ['Hawassa Polytechnic College', 'Selam College'];
+      if (managedColleges.includes(universityName.trim())) {
+        effectiveCollegeName = universityName.trim();
+        console.log(`Mapped university_name "${universityName}" to college_name for managed college workflow`);
+      }
+    }
+    
     // Validate required fields
     if (!fullName || !email || !password) {
       console.warn('Registration validation failed: missing required fields');
@@ -148,24 +162,26 @@ router.post('/register', authLimiter, handleUpload, async (req, res) => {
     }
     
     // Step 3: Insert into public.users table
-    const { error: userInsertError } = await supabase
-      .from('users')
-      .insert({
-        id: userId,
-        full_name: fullName,
-        email: normalizedEmail,
-        password_hash: hashedPassword,
-        role: 'student',
-        college_name: collegeName,
-        profile_photo: '',
-        photo_locked: false,
-        is_banned: false,
-        email_notifications: true,
-        message_alerts: true,
-        application_alerts: true,
-        new_application_alerts: true,
-        score_alerts: true
-      });
+    // Use auth.admin.createUser which properly bypasses RLS
+    // Update the auth user's app_metadata to include our custom fields
+    const { error: metadataError } = await supabase.auth.admin.updateUserById(userId, {
+      app_metadata: {
+        college_name: effectiveCollegeName
+      }
+    });
+    
+    if (metadataError) {
+      console.error('Metadata update failed (non-fatal):', metadataError);
+    }
+    
+    // Now insert into public.users using direct SQL via RPC to bypass RLS
+    const { error: userInsertError } = await supabase.rpc('insert_user_registration', {
+      p_id: userId,
+      p_full_name: fullName,
+      p_email: normalizedEmail,
+      p_password_hash: hashedPassword,
+      p_college_name: effectiveCollegeName
+    });
     
     if (userInsertError) {
       console.error('User insert failed:', userInsertError);
@@ -219,7 +235,7 @@ router.post('/register', authLimiter, handleUpload, async (req, res) => {
         profile_photo: profilePhotoUrl,
         internship_letter: internshipLetterUrl,
         status: 'pending',
-        college_name: collegeName
+        college_name: effectiveCollegeName // Use mapped college name
       })
       .select('id')
       .single();
@@ -234,15 +250,15 @@ router.post('/register', authLimiter, handleUpload, async (req, res) => {
     
     const studentId = studentData.id;
     
-    // Step 6: AUTO-LINK to college manager if collegeName provided
-    if (collegeName) {
-      console.log('Attempting to link student to college manager for college:', collegeName);
+    // Step 6: AUTO-LINK to college manager if effectiveCollegeName exists
+    if (effectiveCollegeName) {
+      console.log('Attempting to link student to college manager for college:', effectiveCollegeName);
       
       const { data: collegeManager } = await supabase
         .from('users')
-        .select('id, email')
+        .select('id, email, full_name')
         .eq('role', 'college_manager')
-        .eq('college_name', collegeName)
+        .eq('college_name', effectiveCollegeName)
         .single();
       
       if (collegeManager) {
@@ -252,8 +268,23 @@ router.post('/register', authLimiter, handleUpload, async (req, res) => {
           .eq('id', studentId);
         
         console.log('Student successfully linked to college manager:', collegeManager.email);
+        
+        // Notify the college manager about the new student registration
+        try {
+          const { createNotification } = require('./utils/notifications');
+          await createNotification(
+            collegeManager.id,
+            'New Student Registration',
+            `Student ${fullName} from ${effectiveCollegeName} has registered and submitted an internship application.`,
+            `/college-manager/students`,
+            'application'
+          );
+          console.log('College manager notification sent successfully');
+        } catch (notifErr) {
+          console.error('Failed to send college manager notification (non-fatal):', notifErr.message);
+        }
       } else {
-        console.log('No college manager found for college:', collegeName);
+        console.log('No college manager found for college:', effectiveCollegeName);
       }
     }
     
@@ -291,7 +322,13 @@ router.post('/register', authLimiter, handleUpload, async (req, res) => {
     
   } catch (err) {
     console.error('=== REGISTRATION FATAL ERROR ===');
-    console.error('Error:', err);
+    console.error('[Register] Full error:', err);
+    console.error('[Register] Error message:', err.message);
+    console.error('[Register] Error name:', err.name);
+    console.error('[Register] Error code:', err.code);
+    console.error('[Register] Error details:', err.details);
+    console.error('[Register] Stack trace:', err.stack);
+    console.error('[Register] Full error JSON:', JSON.stringify(err, null, 2));
     console.error('=== END REGISTRATION ERROR ===');
     res.status(500).json({ message: "something went wrong" });
   }
@@ -483,7 +520,9 @@ router.put('/settings', protect, upload.any(), async (req, res) => {
     
   } catch (err) {
     console.error('Settings update error:', err);
-    res.status(500).json({ message: "something went wrong" });
+    console.error('Settings update error stack:', err?.stack || 'No stack trace');
+    console.error('Settings update error message:', err?.message || 'No error message');
+    res.status(500).json({ message: err?.message || "something went wrong" });
   }
 });
 

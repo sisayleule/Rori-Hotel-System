@@ -50,7 +50,34 @@ router.get('/my-students', protect, requireRole('college_manager'), async (req, 
       return res.status(500).json({ message: 'Error fetching students' });
     }
     
-    return res.status(200).json(students ? students.map(s => toCamelCase(s)) : []);
+    // Enrich each student with their final result status
+    const enrichedStudents = await Promise.all((students || []).map(async (student) => {
+      // Check if a final_results row exists for this student
+      const { data: finalResult, error: resultError } = await supabase
+        .from('final_results')
+        .select('published_at')
+        .eq('student_id', student.id)
+        .single();
+      
+      // Determine result status based on published_at and result_published_by_college
+      let resultStatus = 'no_result'; // Default: HR hasn't published yet
+      
+      if (!resultError && finalResult && finalResult.published_at) {
+        // HR has published (final_results row exists with published_at)
+        if (student.result_published_by_college === true) {
+          resultStatus = 'published'; // College manager has published to student
+        } else {
+          resultStatus = 'pending_review'; // HR published but college manager hasn't
+        }
+      }
+      
+      return {
+        ...student,
+        resultStatus: resultStatus // Add computed status field
+      };
+    }));
+    
+    return res.status(200).json(enrichedStudents.map(s => toCamelCase(s)));
     
   } catch (error) {
     console.error('[College Manager] Error in my-students:', error);
@@ -80,18 +107,24 @@ router.get('/my-students/:studentId/result', protect, requireRole('college_manag
     const managerCollegeName = collegeManagerUser.college_name;
     
     // Get student and verify they belong to this manager's college
-    const { data: student, error: studentError } = await supabase
+    const { data: students, error: studentError } = await supabase
       .from('students')
       .select(`
         *,
         userId:users!students_user_id_fkey(id, full_name, email, profile_photo)
       `)
-      .eq('id', studentId)
-      .single();
+      .eq('id', studentId);
     
-    if (studentError || !student) {
+    if (studentError) {
+      console.error('[College Manager] Error fetching student:', studentError);
+      return res.status(500).json({ message: 'Error fetching student' });
+    }
+    
+    if (!students || students.length === 0) {
       return res.status(404).json({ message: 'Student not found' });
     }
+    
+    const student = students[0];
     
     // MANUAL AUTHORIZATION - Verify student belongs to this manager's college
     if (student.college_name !== managerCollegeName) {

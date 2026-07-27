@@ -259,7 +259,7 @@ const StudentJournal = () => { // Begin component definition.
             ) : ( // Else show list of journal entries.
               <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2"> {/* Scrollable container for journal entries with max height */}
                 {journals.map((journal) => ( // Map over journals array to render each entry.
-                  <div key={journal._id} className="border border-gray-200 rounded-lg p-4 hover:border-[#C9A84C] transition-colors"> {/* Individual journal entry card with hover effect */}
+                  <div key={journal._id || journal.id} className="border border-gray-200 rounded-lg p-4 hover:border-[#C9A84C] transition-colors"> {/* Individual journal entry card with hover effect */}
                     
                     {/* Entry header with date and mood */}
                     <div className="flex items-center justify-between mb-3"> {/* Flex container for header elements */}
@@ -274,7 +274,7 @@ const StudentJournal = () => { // Begin component definition.
                       
                       {/* Delete button */}
                       <button
-                        onClick={() => handleDelete(journal._id)} // Call delete handler with entry ID.
+                        onClick={() => handleDelete(journal.id)} // Call delete handler with entry ID (Supabase uses 'id' not '_id').
                         className="text-red-500 hover:text-red-700 text-sm font-medium transition-colors" // Red delete button.
                         title="Delete entry" // Tooltip on hover.
                       >
