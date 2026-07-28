@@ -14,7 +14,7 @@ const multer = require('multer');
 const supabase = require('./utils/supabaseClient');
 const { toCamelCase } = require('./utils/caseTransform');
 const { protect, requireRole } = require('./utils/authMiddleware');
-const { storage } = require('../../rori-hotel/server/config/cloudinary');
+const { storage } = require('./utils/cloudinary');
 const { createNotification } = require('./utils/notifications');
 
 // Configure multer for Cloudinary uploads

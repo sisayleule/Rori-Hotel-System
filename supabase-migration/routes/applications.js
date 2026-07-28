@@ -16,7 +16,7 @@ const { protect, requireRole } = require('./utils/authMiddleware');
 // Import shared utilities from local utils and live cloudinary config
 const { sendApprovalEmail, sendRejectionEmail } = require('./utils/emailService');
 const { createNotification, notifyAllWithRole } = require('./utils/notifications');
-const { cloudinary } = require('../../rori-hotel/server/config/cloudinary');
+const { cloudinary } = require('./utils/cloudinary');
 
 // ============================================================================
 // GET /api/applications - Get all student applications (HR only)
