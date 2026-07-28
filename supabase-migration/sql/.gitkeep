@@ -1,0 +1,3 @@
+# Phase 1 SQL Schema Files
+# This folder will hold all Supabase table creation SQL files that mirror the MongoDB collections.
+# Each collection (users, students, finalresults, etc.) will have a corresponding CREATE TABLE statement.

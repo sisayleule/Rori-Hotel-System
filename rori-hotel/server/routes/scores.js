@@ -48,22 +48,68 @@ router.get('/my-students', protect, requireRole('supervisor_fo', 'supervisor_hk'
       });
       // Establish flag setting scoreSubmitted to true if existing score records are found.
       const scoreSubmitted = existingScore ? true : false; // Track submission state.
-      // Append student record and flag onto compiled array.
+      // Append student record with score data onto compiled array.
       compiledStudents.push({
-        studentData: student, // Store student info.
-        scoreSubmitted: scoreSubmitted // Store submission status flag.
+        _id: student._id, // Include student ID.
+        userId: student.userId, // Include populated user data.
+        universityName: student.universityName, // Include university name.
+        studentId: student.studentId, // Include student ID number.
+        profilePhoto: student.profilePhoto, // Include profile photo URL.
+        supervisorScore: existingScore ? existingScore.score : null, // Include supervisor score if exists.
+        scoreSubmitted: scoreSubmitted // Include submission status flag.
       });
     }
-    // Return HTTP status 200 with resolved data objects.
-    return res.status(200).json({
-      department: assignedDept, // Return mapped department label.
-      students: compiledStudents // Return compiled list of students.
-    });
+    // Return HTTP status 200 with resolved data objects - return flat array directly.
+    return res.status(200).json(compiledStudents);
   } catch (err) {
     // Write out diagnostic traces on console.
     console.error('Error fetching supervisor student directory list:', err);
     // Respond with a 500 status stating retrieval failure.
     return res.status(500).json({ message: "Could not fetch students list" });
+  }
+});
+
+// Create a GET route at path /my-students/:id for supervisors to view individual student detail.
+router.get('/my-students/:id', protect, requireRole('supervisor_fo', 'supervisor_hk', 'supervisor_kt', 'supervisor_fb'), async (req, res) => {
+  try {
+    // Define department mapping between supervisor roles and departmental strings.
+    const departmentMap = {
+      supervisor_fo: 'Front Office', // Map Front Office supervisor role.
+      supervisor_hk: 'Housekeeping', // Map Housekeeping supervisor role.
+      supervisor_kt: 'Kitchen', // Map Kitchen supervisor role.
+      supervisor_fb: 'F&B Service' // Map F&B Service supervisor role.
+    };
+    // Identify active supervisor's assigned department from role.
+    const assignedDept = departmentMap[req.user.role]; // Read department map coordinates.
+    const studentId = req.params.id; // Extract student ID from URL parameters.
+    
+    // Query database for student and verify they are in this supervisor's current department.
+    const student = await Student.findOne({
+      _id: studentId, // Match student ID.
+      status: 'approved', // Only show approved students.
+      currentDepartment: assignedDept // Verify student is in supervisor's department.
+    }).populate('userId', 'fullName email profilePhoto'); // Populate user information.
+    
+    // Return 404 if student not found or not in this supervisor's department.
+    if (!student) {
+      return res.status(404).json({ message: 'Student not found or not assigned to your department' });
+    }
+    
+    // Check if this supervisor already submitted a score for this student.
+    const existingScore = await SupervisorScore.findOne({
+      studentId: student._id, // Filter for student profile ID.
+      supervisorId: req.user.id || req.user.userId // Filter for supervisor user ID.
+    });
+    
+    // Return student data with score submission status.
+    return res.status(200).json({
+      student: student, // Return full student document.
+      scoreSubmitted: existingScore ? true : false, // Return score submission flag.
+      existingScore: existingScore || null // Return existing score data if available.
+    });
+  } catch (err) {
+    console.error('Error fetching student detail for supervisor:', err);
+    return res.status(500).json({ message: 'Could not fetch student details' });
   }
 });
 

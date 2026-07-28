@@ -1,11 +1,13 @@
 // This page is used by all 4 department supervisors. The system automatically shows only the students assigned to their department based on their login role.
 import React, { useState, useEffect } from 'react'; // Import React standard hooks such as state and effects.
+import { useNavigate } from 'react-router-dom'; // Import navigate hook for routing to student detail page.
 import { useAuth } from '../../context/AuthContext'; // Import custom AuthContext to read supervisor credentials.
 import DashboardLayout from '../../components/DashboardLayout'; // Import primary responsive layout wrapper framework.
 import api from '../../utils/api'; // Import central configured Axios API router helper module.
 // Create the functional component named SupervisorDashboard.
 const SupervisorDashboard = () => { // Begin component definitions.
   const { user } = useAuth(); // Get user from useAuth. We use the role to display which department this supervisor manages.
+  const navigate = useNavigate(); // Get navigate function for routing to detail page.
   // Create these state variables with comments explaining each purpose in full.
   const [department, setDepartment] = useState(''); // empty string — the department name this supervisor manages.
   const [students, setStudents] = useState([]); // empty array — list of students assigned to this department.
@@ -21,13 +23,13 @@ const SupervisorDashboard = () => { // Begin component definitions.
         setLoading(true); // Toggle on page loaders indicator.
         setError(''); // Reset error reporting trackers.
         const response = await api.get('/scores/my-students'); // Send GET to /scores/my-students using api.
-        setDepartment(response.data.department || ''); // Set department to response.data.department.
-        const studentList = response.data.students || []; // Create working handle for student list.
-        setStudents(studentList); // Set students to response.data.students.
+        // Backend now returns a flat array of student objects directly.
+        const studentList = response.data || []; // Get students array from response data.
+        setStudents(studentList); // Set students to the flat array.
         const initialForm = {}; // Initialize the scoreForm object.
-        studentList.forEach(item => { // Loop through the returned students directory.
-          if (item.studentData && !item.scoreSubmitted) { // For each student that has scoreSubmitted as false.
-            initialForm[item.studentData._id] = { // Create an entry in the scoreForm object using the student underscore id as the key.
+        studentList.forEach(student => { // Loop through the returned students directory.
+          if (student && !student.scoreSubmitted) { // For each student that has scoreSubmitted as false.
+            initialForm[student._id] = { // Create an entry in the scoreForm object using the student underscore id as the key.
               score: '', // Overall score (calculated automatically from sub-scores).
               technicalSkills: '', // Sub-score for technical skills.
               communication: '', // Sub-score for communication.
@@ -105,11 +107,11 @@ const SupervisorDashboard = () => { // Begin component definitions.
       }); // End POST transaction execution.
       setSubmitSuccess(prev => ({ ...prev, [studentId]: true })); // Set submitSuccess for this studentId to true.
       setStudents(prevStudents => // Update the students array by finding the student with this id and setting their scoreSubmitted field to true.
-        prevStudents.map(item => { // Use map to create a new array.
-          if (item.studentData && item.studentData._id === studentId) { // Check matching identification keys.
-            return { ...item, scoreSubmitted: true }; // Return student with scoreSubmitted toggled true.
+        prevStudents.map(student => { // Use map to create a new array.
+          if (student._id === studentId) { // Check matching identification keys.
+            return { ...student, scoreSubmitted: true }; // Return student with scoreSubmitted toggled true.
           } // Close nested check.
-          return item; // Return unchanged elements directly.
+          return student; // Return unchanged elements directly.
         }) // End map mapping blocks.
       ); // End setStudents state modifier.
     } catch (err) { // Trap network glitches.
@@ -159,18 +161,18 @@ const SupervisorDashboard = () => { // Begin component definitions.
           </div> // Close description shape wrapper.
         ) : ( // Show the student profiles details.
           <div className="flex flex-col gap-4" /* List body chassis */>
-            {students.map(item => { // Map array student records.
-              const studentId = item.studentData ? item.studentData._id : ''; // Read ID.
-              const isScored = item.scoreSubmitted; // Read status.
+            {students.map(student => { // Map array student records.
+              const studentId = student._id; // Read ID directly from student object.
+              const isScored = student.scoreSubmitted; // Read status directly from student object.
               const isScoredLocal = submitSuccess[studentId]; // Read local score successful state.
               const curForm = scoreForm[studentId] || { score: '', comments: '' }; // Get active inputs values.
               const isPendingSubmit = submitting[studentId]; // Get active pending loaders indicators.
               return ( // Return design card.
                 <div key={studentId} className="bg-white rounded-xl shadow-xs border border-gray-150 p-6 flex flex-col lg:flex-row justify-between gap-6 font-sans select-none hover:border-[#C9A84C]/50 transition-colors" /* Candidate list entry row */>
                   <div className="flex-1 flex flex-row items-center gap-4" /* Left grouping data profile column wrap */>
-                    {item.studentData && item.studentData.profilePhoto ? ( // Render image safely.
+                    {student.profilePhoto ? ( // Render image safely.
                       <img
-                        src={item.studentData.profilePhoto.startsWith('http') ? item.studentData.profilePhoto : `${window.location.origin}/${item.studentData.profilePhoto}`}
+                        src={student.profilePhoto.startsWith('http') ? student.profilePhoto : `${window.location.origin}/${student.profilePhoto}`}
                         alt="Profile"
                         className="w-12 h-12 rounded-full object-cover border border-gray-200 shadow-xs"
                         referrerPolicy="no-referrer"
@@ -178,21 +180,29 @@ const SupervisorDashboard = () => { // Begin component definitions.
                     ) : ( // Draw initial letter avatar.
                       <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center border border-gray-200" /* Circle design helper */>
                         <span className="text-sm font-black text-gray-400 uppercase" /* Caption initial letter icon */>
-                          {item.studentData && item.studentData.userId && item.studentData.userId.fullName ? item.studentData.userId.fullName[0] : 'I'}
+                          {student.userId && student.userId.fullName ? student.userId.fullName[0] : 'I'}
                         </span>
                       </div> // Close round circle structure.
                     )}
                     <div className="flex flex-col" /* Names alignments tags details */>
-                      <span className="text-sm font-bold text-gray-800" /* Full name strings labels */>{item.studentData && item.studentData.userId ? item.studentData.userId.fullName : 'Academic Intern'}</span>
-                      <span className="text-xs text-gray-400 font-medium" /* University details */>{item.studentData ? item.studentData.universityName : 'Partner University'}</span>
+                      <span className="text-sm font-bold text-gray-800" /* Full name strings labels */>{student.userId ? student.userId.fullName : 'Academic Intern'}</span>
+                      <span className="text-xs text-gray-400 font-medium" /* University details */>{student.universityName || 'Partner University'}</span>
                       <div className="mt-1" /* Badges layout alignment wrap */>
                         <span className="bg-amber-50/50 text-[#C9A84C] border border-[#C9A84C]/20 text-[9px] font-extrabold px-2 py-0.5 rounded uppercase tracking-wider inline-block" /* Department rotation codes */>
-                          {item.studentData ? item.studentData.assignedDepartment : 'Assigned Rotation'}
+                          {student.studentId || 'Intern ID'}
                         </span>
                       </div> {/* Close badge container. */}
                     </div> {/* Close name column. */}
                   </div> {/* Close Left group. */}
                   <div className="flex-1 border-t lg:border-t-0 lg:border-l border-gray-100 pt-6 lg:pt-0 lg:pl-6 flex flex-col justify-start" /* Right side evaluation sections frame */>
+                    {/* View Details Button - Always visible at top */}
+                    <button
+                      onClick={() => navigate(`/supervisor/students/${studentId}`)}
+                      className="mb-4 bg-[#C9A84C] hover:bg-[#B7963A] text-white text-xs font-bold uppercase tracking-widest px-4 py-2 rounded-lg transition-colors self-start cursor-pointer"
+                    >
+                      👁 View Full Profile & Submit Score
+                    </button>
+                    
                     {isScoredLocal ? ( // If locally submitted active success status indicators are true.
                       <div className="p-4 bg-green-50 rounded-lg border border-green-100 text-center flex flex-col items-center justify-center font-sans" /* Visual cards success indicator layout */>
                         <span className="text-lg mb-1 block">✅</span>

@@ -61,13 +61,28 @@ const Sidebar = ({ role, user, isMobileMenuOpen, setIsMobileMenuOpen }) => {
     // If supervisor, set navLinks to supervisee metrics and scores inputs.
     navLinks = [
       // Link 1: Monitor assigned interns profiles details.
-      { to: '/supervisor/dashboard', label: 'My Students' }, // Map My Students monitoring track.
-      // Link 2: Submit evaluation files for department grade processing.
-      { to: '/supervisor/dashboard', label: 'Submit Scores' }, // Map Submit Scores form pathways.
+      { to: '/supervisor/dashboard', label: 'Dashboard' }, // Map Dashboard monitoring track.
+      // Link 2: View all student profiles in list format.
+      { to: '/supervisor/students', label: 'Students' }, // Map Students list page.
       // Link 3: Settings page for account management.
       { to: '/supervisor/settings', label: 'Settings' } // Map Settings configuration path.
     ]; // Complete supervisor array links details.
   } // Terminate supervisor role configurations block.
+
+  // Check if role is college_manager to select college management links.
+  if (role === 'college_manager') {
+    // If college manager, populate navLinks with student oversight and result review routes.
+    navLinks = [
+      // Link 1: View main dashboard overview and statistics.
+      { to: '/college-manager/dashboard', label: 'Dashboard' }, // Map Dashboard overview path.
+      // Link 2: Access list of all assigned students.
+      { to: '/college-manager/students', label: 'My Students' }, // Map My Students list path.
+      // Link 3: Message HR directly.
+      { to: '/college-manager/messages', label: 'Messages' }, // Map Messages chat path.
+      // Link 4: Settings page for account management.
+      { to: '/college-manager/settings', label: 'Settings' } // Map Settings configuration path.
+    ]; // Complete college manager array links details.
+  } // Terminate college manager role configurations block.
 
   // Render sidebar layout tags structures.
   return (

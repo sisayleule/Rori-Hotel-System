@@ -238,7 +238,14 @@ const HRApplicationDetail = () => { // Begin functional component declaration.
       setStudent(response.data.student); // Update student object with response data from server.
     } catch (err) { // Trap runtime database issues.
       console.error('Failed to move to next department:', err); // Print records in console.
-      setActionError('failed to move student to next department please try again.'); // Setup notifications alert message.
+      // Display specific error message from backend if available, otherwise show generic error.
+      const errorMessage = err.response?.data?.message || 'failed to move student to next department please try again.'; // Extract backend error message.
+      setActionError(errorMessage); // Display the specific validation error message from backend.
+      
+      // If error is about missing supervisor score, show an alert dialog for emphasis.
+      if (errorMessage.includes('Cannot advance') || errorMessage.includes('has not yet submitted an evaluation')) { // Check if it's a supervisor score validation error.
+        alert(`⚠️ SUPERVISOR EVALUATION REQUIRED\n\n${errorMessage}`); // Show browser alert dialog with warning emoji and message.
+      } // End alert check.
     } finally { // Finalize process run routines.
       setActionLoading(false); // Clear locks.
     } // Complete try catch block.

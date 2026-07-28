@@ -9,3 +9,5 @@ coverage/
 # Credentials and sensitive documentation files
 *CREDENTIALS*.md
 *_CREDENTIALS.md
+# MongoDB backup contains real user data and password hashes - never commit
+mongodb-backup-*/

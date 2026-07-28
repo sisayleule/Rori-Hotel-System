@@ -1,0 +1,3 @@
+# Phase 2 Row Level Security (RLS) Policy Files
+# This folder will hold all Supabase RLS policies that enforce access control at the database level.
+# Policies will ensure students can only see their own data, HR can see everything, etc.
