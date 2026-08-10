@@ -35,7 +35,7 @@ const HRUserManagement = () => {
     try {
       setLoading(true); // Set loading true.
       setError(''); // Clear errors.
-      const response = await api.get('/users/all'); // GET request to fetch all users.
+      const response = await api.get('/users-all'); // GET request to fetch all users.
       setUsers(response.data.users); // Store users in state.
     } catch (err) {
       console.error('Error fetching users:', err); // Log error.
@@ -57,7 +57,7 @@ const HRUserManagement = () => {
       setError('');
       setSuccess('');
       
-      await api.post(`/users/ban/${selectedUser._id}`, { reason: banReason });
+      await api.post(`/users-ban/${selectedUser._id}`, { reason: banReason });
       
       setSuccess(`User ${selectedUser.fullName} has been banned successfully.`);
       setShowBanModal(false);
@@ -79,7 +79,7 @@ const HRUserManagement = () => {
       setError('');
       setSuccess('');
       
-      await api.post(`/users/unban/${user._id}`);
+      await api.post(`/users-unban/${user._id}`);
       
       setSuccess(`User ${user.fullName} has been unbanned successfully.`);
       fetchAllUsers(); // Refresh users list.
@@ -100,7 +100,7 @@ const HRUserManagement = () => {
       setError('');
       setSuccess('');
       
-      await api.delete(`/users/${selectedUser._id}`);
+      await api.delete(`/users-delete/${selectedUser._id}`);
       
       setSuccess(`User ${selectedUser.fullName} has been deleted successfully.`);
       setShowDeleteModal(false);

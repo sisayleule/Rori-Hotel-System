@@ -1,4 +1,5 @@
 // This page shows a student's full result to the college manager with option to publish to student.
+// Last updated: 2026-08-09 12:35 PM - Fixed field names to match API
 import React, { useState, useEffect } from 'react'; // Import React standard hooks.
 import { useParams, useNavigate } from 'react-router-dom'; // Import routing hooks.
 import { useAuth } from '../../context/AuthContext'; // Import custom AuthContext.
@@ -26,7 +27,10 @@ const CollegeManagerStudentDetail = () => { // Begin component definitions.
       try { // Start safety try block.
         setLoading(true); // Toggle on loader.
         setError(''); // Reset error.
-        const response = await api.get(`/college-manager/my-students/${studentId}/result`); // Fetch result data.
+        const response = await api.get(`/college-manager-student-result/${studentId}`); // Fetch result data.
+        console.log('API Response:', response.data);
+        console.log('Student object:', response.data.student);
+        console.log('Student.user:', response.data.student?.user);
         setStudent(response.data.student); // Set student data.
         setResult(response.data.result); // Set result data.
         setScores(response.data.scores || []); // Set scores data.
@@ -53,12 +57,12 @@ const CollegeManagerStudentDetail = () => { // Begin component definitions.
     try { // Start safety try block.
       setPublishing(true); // Set publishing state.
       setError(''); // Clear any errors.
-      await api.post(`/college-manager/publish-to-student/${studentId}`); // Call publish endpoint.
+      await api.post(`/college-manager-publish-to-student/${studentId}`); // Call publish endpoint.
       setPublishSuccess(true); // Mark as successfully published.
       // Update local student state to reflect published status.
       setStudent(prev => ({
         ...prev,
-        resultPublishedByCollege: true
+        result_published_by_college: true
       }));
     } catch (err) { // Trap errors.
       console.error('Error publishing result:', err); // Log error.
@@ -92,14 +96,15 @@ const CollegeManagerStudentDetail = () => { // Begin component definitions.
       </div>
     );
   } else if (student && !result) { // If student exists but no result.
+    console.log('RENDER: student exists but no result. student.user:', student.user);
     pageContent = ( // Assign.
       <div className="flex flex-col gap-6">
         {/* Student Info Card */}
         <div className="bg-white rounded-xl shadow-xs border border-gray-150 p-6">
           <div className="flex items-center gap-4 mb-4">
-            {student.userId && student.userId.profilePhoto ? (
+            {student.user && student.user.profile_photo ? (
               <img
-                src={student.userId.profilePhoto}
+                src={student.user.profile_photo}
                 alt="Profile"
                 className="w-16 h-16 rounded-full object-cover border border-gray-200"
                 referrerPolicy="no-referrer"
@@ -107,15 +112,15 @@ const CollegeManagerStudentDetail = () => { // Begin component definitions.
             ) : (
               <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center border border-gray-200">
                 <span className="text-lg font-black text-gray-400 uppercase">
-                  {student.userId && student.userId.fullName ? student.userId.fullName[0] : 'S'}
+                  {student.user && student.user.full_name ? student.user.full_name[0] : 'S'}
                 </span>
               </div>
             )}
             <div>
               <h3 className="text-lg font-bold text-gray-800">
-                {student.userId ? student.userId.fullName : 'Unknown Student'}
+                {student.user ? student.user.full_name : 'Unknown Student'}
               </h3>
-              <p className="text-sm text-gray-500">{student.userId ? student.userId.email : ''}</p>
+              <p className="text-sm text-gray-500">{student.user ? student.user.email : ''}</p>
             </div>
           </div>
         </div>
@@ -138,7 +143,8 @@ const CollegeManagerStudentDetail = () => { // Begin component definitions.
       </div>
     );
   } else if (student && result) { // If both student and result exist.
-    const isAlreadyPublished = student.resultPublishedByCollege === true || publishSuccess;
+    console.log('RENDER: Both student and result exist. student.user:', student.user);
+    const isAlreadyPublished = student.result_published_by_college === true || publishSuccess;
     
     pageContent = ( // Assign result display.
       <div className="flex flex-col gap-6">
@@ -147,9 +153,9 @@ const CollegeManagerStudentDetail = () => { // Begin component definitions.
         <div className="bg-white rounded-xl shadow-xs border border-gray-150 p-6">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div className="flex items-center gap-4">
-              {student.userId && student.userId.profilePhoto ? (
+              {student.user && student.user.profile_photo ? (
                 <img
-                  src={student.userId.profilePhoto}
+                  src={student.user.profile_photo}
                   alt="Profile"
                   className="w-16 h-16 rounded-full object-cover border border-gray-200"
                   referrerPolicy="no-referrer"
@@ -157,16 +163,16 @@ const CollegeManagerStudentDetail = () => { // Begin component definitions.
               ) : (
                 <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center border border-gray-200">
                   <span className="text-lg font-black text-gray-400 uppercase">
-                    {student.userId && student.userId.fullName ? student.userId.fullName[0] : 'S'}
+                    {student.user && student.user.full_name ? student.user.full_name[0] : 'S'}
                   </span>
                 </div>
               )}
               <div>
                 <h3 className="text-lg font-bold text-gray-800">
-                  {student.userId ? student.userId.fullName : 'Unknown Student'}
+                  {student.user ? student.user.full_name : 'Unknown Student'}
                 </h3>
-                <p className="text-sm text-gray-500">{student.userId ? student.userId.email : ''}</p>
-                <p className="text-xs text-gray-400 mt-1">{student.collegeName}</p>
+                <p className="text-sm text-gray-500">{student.user ? student.user.email : ''}</p>
+                <p className="text-xs text-gray-400 mt-1">{student.college_name}</p>
               </div>
             </div>
             
@@ -205,13 +211,13 @@ const CollegeManagerStudentDetail = () => { // Begin component definitions.
             Final Internship Score
           </span>
           <h1 className="font-serif text-5xl md:text-6xl font-black text-[#C9A84C] block mb-4">
-            {result.overallScore} <span className="text-sm font-sans font-bold text-gray-400">out of 100</span>
+            {result.overall_score} <span className="text-sm font-sans font-bold text-gray-400">out of 100</span>
           </h1>
           <div className="inline-flex items-center gap-1.5 bg-[#C9A84C]/10 text-[#C9A84C] font-extrabold text-xs px-3.5 py-1.5 rounded-full border border-[#C9A84C]/20 uppercase tracking-wider mb-4">
-            ⭐ Best Department: {result.bestDepartment}
+            ⭐ Best Department: {result.best_department}
           </div>
           <span className="text-[10px] text-gray-400 mt-2 font-bold uppercase tracking-wider">
-            Published by HR: {new Date(result.publishedAt || result.createdAt).toLocaleDateString(undefined, {
+            Published by HR: {new Date(result.published_at || result.created_at).toLocaleDateString(undefined, {
               year: 'numeric',
               month: 'long',
               day: 'numeric'
@@ -282,13 +288,13 @@ const CollegeManagerStudentDetail = () => { // Begin component definitions.
         </div>
         
         {/* HR General Feedback */}
-        {result.hrGeneralFeedback && (
+        {result.hr_general_feedback && (
           <div className="bg-white rounded-xl shadow-xs border border-gray-100 p-6">
             <h3 className="text-sm font-extrabold text-gray-900 uppercase tracking-widest mb-3">
               HR General Feedback
             </h3>
             <p className="text-sm text-gray-700 leading-relaxed">
-              {result.hrGeneralFeedback}
+              {result.hr_general_feedback}
             </p>
           </div>
         )}
@@ -305,9 +311,9 @@ const CollegeManagerStudentDetail = () => { // Begin component definitions.
               <p className="text-sm text-gray-600 text-center">
                 This result has been published to the student. They can view their scores and download their certificate.
               </p>
-              {student.collegePublishedAt && (
+              {student.college_published_at && (
                 <p className="text-xs text-gray-400">
-                  Published on: {new Date(student.collegePublishedAt).toLocaleDateString(undefined, {
+                  Published on: {new Date(student.college_published_at).toLocaleDateString(undefined, {
                     year: 'numeric',
                     month: 'long',
                     day: 'numeric',
@@ -372,3 +378,5 @@ const CollegeManagerStudentDetail = () => { // Begin component definitions.
 };
 
 export default CollegeManagerStudentDetail;
+
+

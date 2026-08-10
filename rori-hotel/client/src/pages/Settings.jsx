@@ -91,7 +91,7 @@ const Settings = () => {
     setError('');
     setSuccess('');
     try {
-      await api.put('/users/unlock-photo');
+      await api.put('/users-unlock-photo');
       setPhotoLocked(false);
       setShowUnlockConfirm(false);
       setSuccess('Profile photo unlocked. You can now change your photo.');
@@ -114,7 +114,7 @@ const Settings = () => {
       if (profilePhotoFile) {
         formData.append('profilePhoto', profilePhotoFile);
       }
-      const response = await api.put('/users/profile', formData, {
+      const response = await api.put('/users-profile', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       setSuccess('Profile updated successfully!');
@@ -149,7 +149,7 @@ const Settings = () => {
     setError('');
     setSuccess('');
     try {
-      await api.put('/users/email', { newEmail });
+      await api.put('/users-email', { newEmail });
       setSuccess('Email updated successfully! Please log in again with your new email.');
       setNewEmail('');
       setTimeout(() => {
@@ -181,7 +181,7 @@ const Settings = () => {
     setError('');
     setSuccess('');
     try {
-      await api.put('/users/password', { currentPassword, newPassword });
+      await api.put('/users-password', { currentPassword, newPassword });
       setSuccess('Password updated successfully!');
       setCurrentPassword('');
       setNewPassword('');
@@ -199,7 +199,7 @@ const Settings = () => {
     setError('');
     setSuccess('');
     try {
-      await api.put('/users/notifications', {
+      await api.put('/users-notifications', {
         emailNotifications,
         messageAlerts,
         applicationAlerts,

@@ -22,7 +22,7 @@ const SupervisorDashboard = () => { // Begin component definitions.
       try { // Start safety try block wrapper.
         setLoading(true); // Toggle on page loaders indicator.
         setError(''); // Reset error reporting trackers.
-        const response = await api.get('/scores/my-students'); // Send GET to /scores/my-students using api.
+        const response = await api.get('/scores-my-students'); // Send GET to /scores-my-students using api.
         // Backend now returns a flat array of student objects directly.
         const studentList = response.data || []; // Get students array from response data.
         setStudents(studentList); // Set students to the flat array.
@@ -96,7 +96,7 @@ const SupervisorDashboard = () => { // Begin component definitions.
     setError(''); // Clear error state to permit database write.
     setSubmitting(prev => ({ ...prev, [studentId]: true })); // Set submitting for this studentId to true by spreading the current submitting object and setting the studentId key to true.
     try { // Start safety try-catch block wrapper.
-      await api.post('/scores', { // Send POST to /scores with body parameters.
+      await api.post('/scores-submit', { // Send POST to /scores-submit with body parameters.
         studentId: studentId, // Pass studentId key.
         score: overallScore, // Pass calculated overall score.
         technicalSkills: technicalSkills, // Pass technical skills sub-score.

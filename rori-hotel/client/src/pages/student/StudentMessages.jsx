@@ -29,7 +29,7 @@ const StudentMessages = () => {
     // Start exceptions block to silently protect background polling loops.
     try {
       // Fetch thread list messages by calling GET request directly on messages endpoint route.
-      const responseData = await api.get('/messages/thread/hr'); // Execute background fetch API call.
+      const responseData = await api.get('/messages-thread-hr'); // Execute background fetch API call.
       // Update thread messages state silently without resetting spinners or user interfaces.
       setMessages(responseData.data.messages); // Map messages parameter.
     } catch (err) {
@@ -45,7 +45,7 @@ const StudentMessages = () => {
       // Start safety check block to contain initialization errors.
       try {
         // GET the messages thread dataset from the backend path.
-        const responseData = await api.get('/messages/thread/hr'); // Execute HTTP GET call.
+        const responseData = await api.get('/messages-thread-hr'); // Execute HTTP GET call.
         // Set the hrUserId state value returned from database query profiles.
         setHrUserId(responseData.data.hrUserId); // Save recipient identifier tracking parameters.
         // Set messages list using returned array records list payload.
@@ -109,7 +109,7 @@ const StudentMessages = () => {
     // Start exceptions capture context to manage network POST outputs.
     try {
       // Fire HTTP POST database updates carrying custom body values.
-      await api.post('/messages', {
+      await api.post('/messages-send', {
         // Map target HR office identifying token credentials.
         receiverId: hrUserId, // Set receiver parameters.
         // Provide standard trimmed text payload variables.

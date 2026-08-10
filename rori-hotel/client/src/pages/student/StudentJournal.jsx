@@ -43,7 +43,7 @@ const StudentJournal = () => { // Begin component definition.
   const fetchJournals = async () => { // Define async function to retrieve journals.
     try { // Start error handling block.
       setFetchingJournals(true); // Set loading state to true to show loading indicator.
-      const response = await api.get('/journal/my-entries'); // Make GET request to fetch student's journal entries.
+      const response = await api.get('/journal-my-entries'); // Make GET request to fetch student's journal entries using correct hyphenated function name.
       setJournals(response.data.journals || []); // Update journals state with response data or empty array if no journals.
       console.log('[Journal] Fetched', response.data.journals?.length || 0, 'entries'); // Log number of entries retrieved.
     } catch (err) { // Catch any errors during fetch.
@@ -75,7 +75,7 @@ const StudentJournal = () => { // Begin component definition.
     setSuccess(''); // Clear any previous success messages.
     
     try { // Start error handling for API request.
-      const response = await api.post('/journal', { // Make POST request to create new journal entry.
+      const response = await api.post('/journal-create', { // Make POST request to create new journal entry using correct hyphenated function name.
         title: title.trim(), // Send trimmed title to remove extra whitespace.
         content: content.trim(), // Send trimmed content.
         department: department || '', // Send department or empty string if not filled.
@@ -111,7 +111,7 @@ const StudentJournal = () => { // Begin component definition.
     if (!confirmed) return; // Exit function if user cancels deletion.
     
     try { // Start error handling for delete request.
-      await api.delete(`/journal/${entryId}`); // Make DELETE request to remove entry by ID.
+      await api.delete(`/journal-delete/${entryId}`); // Make DELETE request to remove entry by ID using correct hyphenated function name.
       setSuccess('Journal entry deleted successfully'); // Set success message.
       fetchJournals(); // Refresh journal list to remove deleted entry from UI.
       setTimeout(() => setSuccess(''), 3000); // Clear success message after 3 seconds.

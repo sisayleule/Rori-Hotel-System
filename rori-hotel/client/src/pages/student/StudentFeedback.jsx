@@ -38,7 +38,7 @@ const StudentFeedback = () => { // Begin functional component declaration.
     setSuccess(''); // Flush previous success messages out.
 
     try { // Start error trapping sequence to capture database or network failures.
-      await api.post('/feedback', { // Fire HTTP POST request using api server helper.
+      await api.post('/feedback-submit', { // Fire HTTP POST request using api server helper.
         targetDepartment: targetDepartment, // Map selected department name string values.
         feedbackType: feedbackType, // Map targeted complaint/recommendation enum values.
         message: message.trim() // Trim redundant space padding from text parameters.

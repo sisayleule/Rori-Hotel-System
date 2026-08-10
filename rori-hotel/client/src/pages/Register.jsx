@@ -23,23 +23,27 @@ const Register = () => { // Construct the main functional code component declara
     setError(''); // Clear stale diagnostic alerts by resetting the local warning data structure.
     setSuccess(''); // Flush previous successful notifications to accurately represent new transaction profiles.
     try { // Deploy defensive exception surveillance blocks to prevent runtime software crashes.
-      const formData = new FormData(); // Initialize FormData container because we must upload file objects along with standard text characters.
-      formData.append('fullName', fullName); // Insert the student full name text value into the transactional FormData payload.
-      formData.append('email', email); // Insert the contact email address text item into the transactional FormData object.
-      formData.append('password', password); // Append the typed password string safely to the FormData collection.
-      formData.append('phoneNumber', phoneNumber); // Append the mobile phone number to the registration payload.
-      formData.append('universityName', universityName); // Map the academic university title within the FormData properties tree.
-      formData.append('studentIdNumber', studentIdNumber); // Bind the academic student registration number to the FormData list.
-      formData.append('departmentPreference', departmentPreference); // Log selected department option values to the upload payload.
-      if (profilePhoto) { // Check whether the profile image state currently references a valid file selection.
-        formData.append('profilePhoto', profilePhoto); // Append the physical profile photograph thumbnail binary file to FormData assets.
-      } // Terminate profile photo file pre-upload existence checks.
-      if (internshipLetter) { // Verify if the student successfully imported their university authorization document.
-        formData.append('internshipLetter', internshipLetter); // Embed the official approval PDF/Image document to the database transmission context.
-      } // Terminate academic letter file pre-upload existence checks.
-      await api.post('/auth/register', formData, { // Perform server POST calls with the constructed multipart FormData parameters.
-        headers: { 'Content-Type': 'multipart/form-data' } // Define content category headers explicitly to enable multipart file decoding.
-      }); // Close POST request execution sequence block.
+    const formData = new FormData(); // Initialize FormData container for file uploads
+
+ 
+  formData.append('fullName', fullName);
+  formData.append('email', email);
+  formData.append('password', password);
+  formData.append('phoneNumber', phoneNumber);
+  formData.append('universityName', universityName);
+  formData.append('studentIdNumber', studentIdNumber);
+  formData.append('departmentPreference', departmentPreference);
+  if (profilePhoto) {
+    formData.append('profilePhoto', profilePhoto);
+  }
+  if (internshipLetter) {
+    formData.append('internshipLetter', internshipLetter);
+  }
+
+  await api.post('/auth-register', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  });
+
       setSuccess('Registration successful. HR will review your application and contact you soon.'); // Supply positive registration confirmation text message.
       setFullName(''); // Reset name variables back to their initial empty string layouts to clear input forms.
       setEmail(''); // Reset email values back to original clean space setups.
@@ -93,8 +97,8 @@ const Register = () => { // Construct the main functional code component declara
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="w-full border border-gray-300 rounded px-3 py-2 text-charcoal text-sm focus:outline-none focus:ring-2 focus:ring-gold focus:border-transparent transition-all" placeholder="Enter your active email address" /> { /* Primary character text capture node */ }
           </div> { /* End input element section wrapping blocks definitions */ }
           <div> { /* Section layout formatting telephone fields boundaries */ }
-            <label className="block text-xs font-bold text-charcoal uppercase tracking-wider mb-1">Phone Number (Optional)</label>
-            <input type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} className="w-full border border-gray-300 rounded px-3 py-2 text-charcoal text-sm focus:outline-none focus:ring-2 focus:ring-gold focus:border-transparent transition-all" placeholder="Enter your active phone number (e.g. +251...)" />
+            <label className="block text-xs font-bold text-charcoal uppercase tracking-wider mb-1">Phone Number</label>
+            <input type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} required className="w-full border border-gray-300 rounded px-3 py-2 text-charcoal text-sm focus:outline-none focus:ring-2 focus:ring-gold focus:border-transparent transition-all" placeholder="Enter your active phone number (e.g. +251...)" />
           </div>
           <div> { /* Field block section formatting passwords characters */ }
             <label className="block text-xs font-bold text-charcoal uppercase tracking-wider mb-1">Password</label> { /* Password character tags descriptors labels */ }
@@ -105,13 +109,13 @@ const Register = () => { // Construct the main functional code component declara
             <input type="text" value={universityName} onChange={(e) => setUniversityName(e.target.value)} required className="w-full border border-gray-300 rounded px-3 py-2 text-charcoal text-sm focus:outline-none focus:ring-2 focus:ring-gold focus:border-transparent transition-all" placeholder="Enter your university or college name" /> { /* String inputs targeting student academic origin */ }
           </div> { /* Close university inputs block sections wrapper panels */ }
           <div> { /* Section layout packing university index badges codes */ }
-            <label className="block text-xs font-bold text-charcoal uppercase tracking-wider mb-1">Student ID Number</label> { /* Student identification cards mapping labels */ }
-            <input type="text" value={studentIdNumber} onChange={(e) => setStudentIdNumber(e.target.value)} required className="w-full border border-gray-300 rounded px-3 py-2 text-charcoal text-sm focus:outline-none focus:ring-2 focus:ring-gold focus:border-transparent transition-all" placeholder="Enter your registration ID number" /> { /* Input capturing active enrollment serial codes */ }
+            <label className="block text-xs font-bold text-charcoal uppercase tracking-wider mb-1">Student ID Number (Optional)</label> { /* Student identification cards mapping labels */ }
+            <input type="text" value={studentIdNumber} onChange={(e) => setStudentIdNumber(e.target.value)} className="w-full border border-gray-300 rounded px-3 py-2 text-charcoal text-sm focus:outline-none focus:ring-2 focus:ring-gold focus:border-transparent transition-all" placeholder="Enter your registration ID number (optional)" /> { /* Input capturing active enrollment serial codes */ }
           </div> { /* Close student badge number parameters wrappers divs */ }
           <div> { /* Section packing departmental operations choice selection arrays */ }
-            <label className="block text-xs font-bold text-charcoal uppercase tracking-wider mb-1">Primary Department Interest</label> { /* Renamed from Department Preference - this is informational only, actual department rotation order is set by HR during approval */ }
-            <select value={departmentPreference} onChange={(e) => setDepartmentPreference(e.target.value)} required className="w-full border border-gray-300 rounded px-3 py-2 text-charcoal text-sm focus:outline-none focus:ring-2 focus:ring-gold focus:border-transparent bg-white transition-all cursor-pointer"> { /* Multi choice select menus node component */ }
-              <option value="" disabled>Select your primary department interest</option> { /* Default instructional choice placeholder, disabled on selection lists */ }
+            <label className="block text-xs font-bold text-charcoal uppercase tracking-wider mb-1">Primary Department Interest (Optional)</label> { /* Renamed from Department Preference - this is informational only, actual department rotation order is set by HR during approval */ }
+            <select value={departmentPreference} onChange={(e) => setDepartmentPreference(e.target.value)} className="w-full border border-gray-300 rounded px-3 py-2 text-charcoal text-sm focus:outline-none focus:ring-2 focus:ring-gold focus:border-transparent bg-white transition-all cursor-pointer"> { /* Multi choice select menus node component */ }
+              <option value="">Select your primary department interest (optional)</option> { /* Default instructional choice placeholder */ }
               <option value="Front Office">Front Office</option> { /* Division option capturing reservations operational tracks */ }
               <option value="Housekeeping">Housekeeping</option> { /* Division option targeting hospitality sanitary care operations */ }
               <option value="Kitchen">Kitchen</option> { /* Division option directing to culinary development domains */ }
@@ -119,11 +123,11 @@ const Register = () => { // Construct the main functional code component declara
             </select> { /* Close select menu options element */ }
           </div> { /* Finish operational department preference parameters wrapper */ }
           <div> { /* Section layout formatting student face profile photo imports */ }
-            <label className="block text-xs font-bold text-charcoal uppercase tracking-wider mb-1">Profile Photo — Images Only (Optional)</label> { /* Photo upload constraints and descriptors labels */ }
+            <label className="block text-xs font-bold text-charcoal uppercase tracking-wider mb-1">Profile Photo — Images Only * (Temporary: Upload later)</label> { /* Photo upload constraints and descriptors labels */ }
             <input type="file" accept="image/*" onChange={(e) => setProfilePhoto(e.target.files[0])} className="w-full text-charcoal text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-gray-100 file:text-charcoal hover:file:bg-deep-beige file:cursor-pointer cursor-allowed" /> { /* File input node targeted at image category formats */ }
           </div> { /* Conclude student avatar photo input wrap definitions */ }
           <div> { /* Section formatting official academic backing evaluation letters */ }
-            <label className="block text-xs font-bold text-charcoal uppercase tracking-wider mb-1">Internship Approval Letter — PDF/Image Only (Optional)</label> { /* PDF/Image document uploads instructional label headers */ }
+            <label className="block text-xs font-bold text-charcoal uppercase tracking-wider mb-1">Internship Approval Letter — PDF/Image Only * (Temporary: Upload later)</label> { /* PDF/Image document uploads instructional label headers */ }
             <input type="file" accept="application/pdf,image/*" onChange={(e) => setInternshipLetter(e.target.files[0])} className="w-full text-charcoal text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-gray-100 file:text-charcoal hover:file:bg-deep-beige file:cursor-pointer cursor-pointer" /> { /* File input capturing academic compliance documentations PDF and images */ }
           </div> { /* Stop official letters files input wrapping layout block */ }
           <button type="submit" disabled={loading} className="w-full bg-gold hover:bg-gold-light text-charcoal font-bold uppercase tracking-widest text-xs py-3 rounded shadow transition-colors duration-300 disabled:opacity-50 mt-4 cursor-pointer"> { /* Submission trigger execution key button component */ }

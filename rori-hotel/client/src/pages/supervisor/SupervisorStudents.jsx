@@ -28,7 +28,7 @@ const SupervisorStudents = () => { // Begin functional component declaration.
   useEffect(() => { // Start page bootstrapping reactions.
     const fetchStudents = async () => { // Declare an asynchronous data loader function.
       try { // Start error trapping context.
-        const response = await api.get('/scores/my-students'); // Send GET to /scores/my-students using api.get.
+        const response = await api.get('/scores-my-students'); // Send GET to /scores-my-students using api.get.
         setStudents(response.data); // Backend now returns flat array of student objects directly.
       } catch (err) { // Trap execution failure.
         console.error('Failed to load students list:', err); // Log details onto diagnostic console.

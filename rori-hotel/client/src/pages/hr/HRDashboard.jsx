@@ -17,7 +17,7 @@ const HRDashboard = () => { // Begin component definitions.
       try { // Start safety try-catch block wrapper.
         setLoadingFeedback(true); // Toggle on loader indicator.
         setErrorFeedback(''); // Reset prior warning messages.
-        const response = await api.get('/feedback'); // Send GET to /feedback using api helper.
+        const response = await api.get('/feedback-list'); // Send GET to /feedback using api helper.
         setFeedbacks(response.data || []); // Set feedbacks to response.data.
       } catch (err) { // Trap connection exceptions.
         console.error('Error loading feedback logs:', err); // Log diagnostic details onto console block.

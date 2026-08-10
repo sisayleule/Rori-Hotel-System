@@ -16,6 +16,8 @@ const HRApplications = () => { // Begin functional component declaration.
   const [filteredStudents, setFilteredStudents] = useState([]); // Place filtered state initially as empty array.
   // activeFilter state keeps tracking of the currently selected status tab button.
   const [activeFilter, setActiveFilter] = useState('all'); // Set baseline default filter values to 'all'.
+  // searchQuery state stores the current search input value for filtering students by name, university, or department.
+  const [searchQuery, setSearchQuery] = useState(''); // Initialize search query as empty string.
   // loading state tracking indicator representing background fetching state.
   const [loading, setLoading] = useState(true); // Place initial loading status to standard true conditions.
   // error state saves failure alert messages from database or connection limits.
@@ -28,7 +30,7 @@ const HRApplications = () => { // Begin functional component declaration.
   useEffect(() => { // Start page bootstrapping reactions.
     const fetchStudents = async () => { // Declare an asynchronous data loader function.
       try { // Start error trapping context.
-        const response = await api.get('/applications'); // Send GET to /applications using api.get.
+        const response = await api.get('/applications-list'); // Send GET to /applications using api.get.
         setStudents(response.data); // Set students data array state values.
         setFilteredStudents(response.data); // Set filteredStudents data array state values as the initial baseline.
       } catch (err) { // Trap execution failure.
@@ -42,15 +44,33 @@ const HRApplications = () => { // Begin functional component declaration.
     fetchStudents(); // Call fetch subroutines immediately on start.
   }, []); // Run effect exactly once on mount.
 
-  // Add a second useEffect that depends on activeFilter and students variables to filter items on the fly.
+  // Add a second useEffect that depends on activeFilter, searchQuery, and students variables to filter items on the fly.
   useEffect(() => { // Launch tracking hooks for selection modifications.
-    if (activeFilter === 'all') { // Check if 'all' filter is active.
-      setFilteredStudents(students); // Output full student collections dataset.
-    } else { // Handle specific single filters routing conditions.
-      const matched = students.filter(student => student.status === activeFilter); // Filter records matching criteria.
-      setFilteredStudents(matched); // Update status filtered records lists.
-    } // End condition checks.
-  }, [activeFilter, students]); // Bind effect to activeFilter and students updates.
+    let result = students; // Start with full student dataset.
+    
+    // Apply status filter
+    if (activeFilter !== 'all') { // Check if specific status filter is active.
+      result = result.filter(student => student.status === activeFilter); // Filter records matching status criteria.
+    } // End status filter check.
+    
+    // Apply search filter (searches in name, university, and department)
+    if (searchQuery.trim() !== '') { // Check if user has typed a search query.
+      const query = searchQuery.toLowerCase(); // Normalize search query to lowercase.
+      result = result.filter(student => {
+        const userAccount = student.userId || {}; // Safely read user metadata.
+        const studentName = (userAccount.fullName || '').toLowerCase(); // Get student name in lowercase.
+        const university = (student.universityName || '').toLowerCase(); // Get university in lowercase.
+        const department = (student.departmentPreference || '').toLowerCase(); // Get department in lowercase.
+        
+        // Return true if query matches name, university, or department
+        return studentName.includes(query) || 
+               university.includes(query) || 
+               department.includes(query);
+      });
+    } // End search filter check.
+    
+    setFilteredStudents(result); // Update filtered students with results.
+  }, [activeFilter, searchQuery, students]); // Bind effect to activeFilter, searchQuery, and students updates.
 
   // Create handleFilterChange function to update filter variables.
   const handleFilterChange = (filterString) => { // Accept string filter parameter.
@@ -125,8 +145,47 @@ const HRApplications = () => { // Begin functional component declaration.
 
         </div> 
 
-        {/* SECTION TWO — Filter selection buttons tab row */}
-        <div className="flex flex-wrap gap-2.5 mb-6"> 
+        {/* SECTION TWO — Search Input and Filter Buttons */}
+        <div className="flex flex-col gap-4 mb-6">
+          
+          {/* Search Input Box */}
+          <div className="relative w-full max-w-md">
+            <input
+              type="text"
+              placeholder="Search by name, university, or department..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full px-4 py-3 pl-11 bg-white border border-gray-200 rounded-xl text-sm font-medium text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#C9A84C] focus:border-transparent transition-all duration-300 shadow-2xs"
+            />
+            {/* Search Icon */}
+            <svg 
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" 
+              fill="none" 
+              stroke="currentColor" 
+              viewBox="0 0 24 24"
+            >
+              <path 
+                strokeLinecap="round" 
+                strokeLinejoin="round" 
+                strokeWidth={2} 
+                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" 
+              />
+            </svg>
+            {/* Clear Search Button (shows when there's text) */}
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            )}
+          </div>
+
+          {/* Filter Selection Buttons Tab Row */}
+          <div className="flex flex-wrap gap-2.5"> 
           
           {/* Button: Filter all records */}
           <button 
@@ -177,6 +236,8 @@ const HRApplications = () => { // Begin functional component declaration.
           </button> 
 
         </div> 
+        
+        </div>
 
         {/* SECTION THREE — Applications visual rendering table board */}
         <div className="flex flex-col mt-2"> 

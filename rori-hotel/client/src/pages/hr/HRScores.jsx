@@ -42,7 +42,7 @@ const HRScores = () => {
         // Activate full screen loader interface overlay.
         setLoadingStudents(true); // Toggle loader true.
         // Retrieve whole applications ledger.
-        const response = await api.get('/applications'); // Execute GET API.
+        const response = await api.get('/applications-list'); // Execute GET API.
         // Filter application records on frontend to exclusively keep approved interns.
         const approvedOnly = response.data.filter(appItem => appItem.status === 'approved'); // Apply filter.
         // Hydrate local selection array list state.
@@ -89,7 +89,7 @@ const HRScores = () => {
         // Turn on loading indicator.
         setLoadingScores(true); // Toggle loader true.
         // Dispatch request requesting student evaluations overview metrics.
-        const response = await api.get(`/scores/student/${selectedStudentId}`); // Initiate HTTP GET call.
+        const response = await api.get(`/scores-student/${selectedStudentId}`); // Initiate HTTP GET call.
         // Map resolved data onto local state object.
         setScoresData(response.data); // Save results.
         
@@ -116,11 +116,11 @@ const HRScores = () => {
         // If a published final result already exists.
         if (response.data.finalResult) {
           // Load published general feedback comments in edit box.
-          setHrGeneralActivityComments(response.data.finalResult.hrGeneralFeedback || ''); // Populate input.
+          setHrGeneralActivityComments(response.data.finalResult.hr_general_feedback || ''); // Populate input.
           // Populate department feedbacks from stored outputs if matching list matches.
-          if (Array.isArray(response.data.finalResult.departmentFeedback)) {
+          if (Array.isArray(response.data.finalResult.department_feedback)) {
             // Overwrite feedback layout comments details.
-            setDepartmentFeedback(response.data.finalResult.departmentFeedback); // Save values.
+            setDepartmentFeedback(response.data.finalResult.department_feedback); // Save values.
           }
         }
       } catch (err) {
@@ -144,7 +144,6 @@ const HRScores = () => {
     // Mutate reactive draft states.
     setDepartmentFeedback(updated); // Save update.
   };
-
   // Declare asynchronous publish results execution handler.
   const handlePublish = async () => {
     // DEBUG: Log the selectedStudentId value before making request
@@ -153,9 +152,9 @@ const HRScores = () => {
     console.log('selectedStudentId type:', typeof selectedStudentId);
     console.log('selectedStudentId empty?', selectedStudentId === '');
     console.log('API base URL:', import.meta.env.VITE_API_URL);
-    console.log('Full URL will be:', `${import.meta.env.VITE_API_URL || 'http://localhost:5001/api'}/scores/results/${selectedStudentId}`);
+    console.log('Full URL will be:', `${import.meta.env.VITE_API_URL || 'http://localhost:5001/api'}/scores-results/${selectedStudentId}`);
     console.log('===================================');
-    
+
     // Wrap database write tasks inside safety parameters.
     try {
       // Clear alert banners before triggering.
@@ -164,16 +163,22 @@ const HRScores = () => {
       // Flag background writing block state.
       setSubmittingResult(true); // Inhibit clicking.
       // Dispatch results compilations payload directly onto target endpoint.
-      await api.post(`/scores/results/${selectedStudentId}`, {
+      await api.post(`/scores-results/${selectedStudentId}`, {
         departmentFeedback: departmentFeedback, // Pass compiled department comments.
         hrGeneralFeedback: hrGeneralActivityComments // Pass HR general comments.
       });
       // Set success feedback notices labels.
       setSuccess('Result compiled and published successfully!'); // Assign alerts.
       // Re-query database to obtain latest updated status locking fields.
-      const response = await api.get(`/scores/student/${selectedStudentId}`); // Initiate GET.
+      const response = await api.get(`/scores-student/${selectedStudentId}`); // Initiate GET.
       // Refresh scores statistics parameters.
       setScoresData(response.data); // Hydrate local state list.
+      // DEBUG: Check if finalResult is properly returned after publish
+      console.log('=== REFETCH AFTER PUBLISH DEBUG ===');
+      console.log('Full response.data:', response.data);
+      console.log('finalResult object:', response.data.finalResult);
+      console.log('published_at value:', response.data.finalResult?.published_at);
+      console.log('===================================');
     } catch (err) {
       // DEBUG: Log full error details
       console.error('=== PUBLISH ERROR DEBUG ===');
@@ -183,7 +188,7 @@ const HRScores = () => {
       console.error('Error data:', err.response?.data);
       console.error('Error config:', err.config);
       console.error('=========================');
-      
+
       // Extract available error explanations.
       const alertMsg = err.response && err.response.data && err.response.data.message
         ? err.response.data.message
@@ -196,6 +201,7 @@ const HRScores = () => {
     }
   };
 
+
   // Declare asynchronous certificate regeneration handler.
   const handleRegenerateCertificate = async () => {
     // Wrap API call in try-catch for error handling.
@@ -206,7 +212,7 @@ const HRScores = () => {
       // Set regenerating state to disable button.
       setRegeneratingCert(true); // Disable button.
       // Call regenerate certificate API endpoint.
-      await api.post(`/results/${selectedStudentId}/regenerate-certificate`);
+     await api.post(`/results-regenerate-certificate/${selectedStudentId}`);
       // Show success message.
       setSuccess('Certificate regenerated successfully! Student can now download it.'); // Success alert.
     } catch (err) {
@@ -380,18 +386,18 @@ const HRScores = () => {
                           </div>
                         </div>
                         {/* Right best department highlighter tag */}
-                        {scoresData.finalResult && scoresData.finalResult.isPublished && (
+                        {scoresData.finalResult && scoresData.finalResult.published_at && (
                           <div className="bg-[#white] px-4 py-2 rounded-lg border border-[#C9A84C]/30 select-none">
                             <span className="text-[9px] text-[#C9A84C] uppercase tracking-widest font-extrabold block">Top Specialization</span>
                             <span className="text-xs font-extrabold text-gray-800 font-sans uppercase">
-                              {scoresData.finalResult.bestDepartment || 'General Specialization'}
+                              {scoresData.finalResult.best_department || 'General Specialization'}
                             </span>
                           </div>
                         )}
                       </div>
 
                       {/* Decide rendering paths based on publication checkpoints */}
-                      {scoresData.finalResult && scoresData.finalResult.isPublished ? (
+                      {scoresData.finalResult && scoresData.finalResult.published_at ? (
                         // READ ONLY: Render published summary block layout.
                         <div className="flex flex-col gap-6 border-t border-gray-150 pt-6">
                           {/* Success publication check status labels */}
@@ -432,7 +438,7 @@ const HRScores = () => {
                             <h5 className="text-xs font-bold text-gray-500 uppercase tracking-widest">Department Rotation Summaries Shared</h5>
                             {/* Loop published feedbacks */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                              {scoresData.finalResult.departmentFeedback.map((f, i) => (
+                              {scoresData.finalResult.department_feedback.map((f, i) => (
                                 <div key={i} className="p-4 rounded-xl bg-gray-50 border border-gray-150">
                                   {/* Department labels */}
                                   <div className="text-xs font-bold text-gray-700 uppercase">{f.department}</div>
@@ -451,7 +457,7 @@ const HRScores = () => {
                             <h5 className="text-xs font-bold text-gray-500 uppercase tracking-widest">HR General Recommendation</h5>
                             {/* General compiled comments blocks */}
                             <p className="p-4 rounded-xl bg-gray-50 border border-gray-150 text-xs text-gray-600 leading-relaxed italic whitespace-pre-wrap">
-                              "{scoresData.finalResult.hrGeneralFeedback || 'No compiled comments submitted.'}"
+                              "{scoresData.finalResult.hr_general_feedback || 'No compiled comments submitted.'}"
                             </p>
                           </div>
                         </div>

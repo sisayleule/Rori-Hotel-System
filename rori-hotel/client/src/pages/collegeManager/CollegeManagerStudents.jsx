@@ -22,7 +22,7 @@ const CollegeManagerStudents = () => { // Begin component definitions.
       try { // Start safety try block wrapper.
         setLoading(true); // Toggle on page loaders indicator.
         setError(''); // Reset error reporting trackers.
-        const response = await api.get('/college-manager/my-students'); // Send GET to /college-manager/my-students using api.
+        const response = await api.get('/college-manager-my-students'); // Send GET to /college-manager/my-students using api.
         setStudents(response.data || []); // Set students to response.data array.
       } catch (err) { // Trap connection exceptions.
         console.error('Error fetching students:', err); // Log diagnostic tracers.
@@ -163,9 +163,9 @@ const CollegeManagerStudents = () => { // Begin component definitions.
                         {/* Student Name & Photo */}
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
-                            {student.userId && student.userId.profilePhoto ? ( // Render image safely.
+                            {student.user && student.user.profile_photo ? ( // Render image safely.
                               <img
-                                src={student.userId.profilePhoto}
+                                src={student.user.profile_photo}
                                 alt="Profile"
                                 className="w-10 h-10 rounded-full object-cover border border-gray-200"
                                 referrerPolicy="no-referrer"
@@ -173,16 +173,16 @@ const CollegeManagerStudents = () => { // Begin component definitions.
                             ) : ( // Draw initial letter avatar.
                               <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center border border-gray-200">
                                 <span className="text-xs font-black text-gray-400 uppercase">
-                                  {student.userId && student.userId.fullName ? student.userId.fullName[0] : 'S'}
+                                  {student.user && student.user.full_name ? student.user.full_name[0] : 'S'}
                                 </span>
                               </div>
                             )}
                             <div className="flex flex-col">
                               <span className="text-sm font-bold text-gray-800">
-                                {student.userId ? student.userId.fullName : 'Unknown Student'}
+                                {student.user ? student.user.full_name : 'Unknown Student'}
                               </span>
                               <span className="text-xs text-gray-400">
-                                {student.userId ? student.userId.email : ''}
+                                {student.user ? student.user.email : ''}
                               </span>
                             </div>
                           </div>
@@ -256,9 +256,9 @@ const CollegeManagerStudents = () => { // Begin component definitions.
                     onClick={() => handleStudentClick(student.id)}
                   >
                     <div className="flex items-start gap-3">
-                      {student.userId && student.userId.profilePhoto ? ( // Render image safely.
+                      {student.user && student.user.profile_photo ? ( // Render image safely.
                         <img
-                          src={student.userId.profilePhoto}
+                          src={student.user.profile_photo}
                           alt="Profile"
                           className="w-12 h-12 rounded-full object-cover border border-gray-200 shrink-0"
                           referrerPolicy="no-referrer"
@@ -266,17 +266,17 @@ const CollegeManagerStudents = () => { // Begin component definitions.
                       ) : ( // Draw initial letter avatar.
                         <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center border border-gray-200 shrink-0">
                           <span className="text-sm font-black text-gray-400 uppercase">
-                            {student.userId && student.userId.fullName ? student.userId.fullName[0] : 'S'}
+                            {student.user && student.user.full_name ? student.user.full_name[0] : 'S'}
                           </span>
                         </div>
                       )}
                       
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-bold text-gray-800 truncate mb-1">
-                          {student.userId ? student.userId.fullName : 'Unknown Student'}
+                          {student.user ? student.user.full_name : 'Unknown Student'}
                         </p>
                         <p className="text-xs text-gray-400 truncate mb-2">
-                          {student.userId ? student.userId.email : ''}
+                          {student.user ? student.user.email : ''}
                         </p>
                         
                         <div className="flex flex-wrap gap-2 mb-2">
