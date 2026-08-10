@@ -42,9 +42,23 @@ const HRMessages = () => {
       // Implement protective try-catch block for network operations.
       try {
         // Dispatch GET request calling messages threads summary endpoints.
-        const response = await api.get('/messages/threads'); // Execute HTTP request.
+        const response = await api.get('/messages-threads'); // Execute HTTP request.
+        // Transform response data to match frontend expectations
+        const transformedThreads = (response.data.threads || []).map(thread => ({
+          otherUserId: thread.user.id,
+          fullName: thread.user.full_name,
+          email: thread.user.email,
+          role: thread.user.role,
+          lastMessageBody: thread.lastMessage.body,
+          lastMessageTime: thread.lastMessage.created_at,
+          unreadCount: thread.unreadCount,
+          lastMessage: {
+            body: thread.lastMessage.body,
+            createdAt: thread.lastMessage.created_at
+          }
+        }));
         // Update threads state mapping backend response payload correctly.
-        setThreads(response.data); // Save results.
+        setThreads(transformedThreads); // Save transformed results.
       } catch (err) {
         // Output failure info onto readable error state.
         setError('could not load message threads'); // Set system alert string.
@@ -59,8 +73,8 @@ const HRMessages = () => {
 
   // Mount second useEffect depending on changes to active selected conversation partner.
   useEffect(() => {
-    // If active selected partner is null.
-    if (!activeThread) {
+    // If active selected partner is null or missing otherUserId.
+    if (!activeThread || !activeThread.otherUserId) {
       // Return early because no conversation content can be fetched.
       return; // Stop thread messages fetch.
     }
@@ -71,9 +85,19 @@ const HRMessages = () => {
         // Turn on messages loading indicator toggle.
         setLoadingMessages(true); // Enable loading state.
         // Retrieve messaging log details for targeted partner ID.
-        const response = await api.get(`/messages/thread/${activeThread.otherUserId}`); // Execute HTTP call.
+        const response = await api.get(`/messages-thread/${activeThread.otherUserId}`); // Execute HTTP call.
+        // Transform response data to match frontend expectations
+        const transformedMessages = (response.data.messages || []).map(msg => ({
+          id: msg.id,
+          _id: msg.id, // Keep _id for backwards compatibility with key prop
+          body: msg.body,
+          senderId: msg.sender_id,
+          receiverId: msg.receiver_id,
+          createdAt: msg.created_at,
+          isRead: msg.is_read
+        }));
         // Populate messages list state mapping returned conversation logs array.
-        setMessages(response.data); // Hydrate messages list.
+        setMessages(transformedMessages); // Hydrate messages list.
       } catch (err) {
         // Capture and persist communication errors.
         setError('could not load thread messages'); // Set system alert string.
@@ -113,14 +137,24 @@ const HRMessages = () => {
     // Wrap remote backend writing sequences inside try-catch block.
     try {
       // Post serialized message elements onto backend endpoints.
-      await api.post('/messages', {
+      await api.post('/messages-send', {
         receiverId: activeThread.otherUserId, // Bind recipient target id.
         body: newMessage.trim() // Bind text body.
       });
       // Immediately pull latest thread history logs to update screen feed.
-      const response = await api.get(`/messages/thread/${activeThread.otherUserId}`); // Dispatch GET call.
+      const response = await api.get(`/messages-thread/${activeThread.otherUserId}`); // Dispatch GET call.
+      // Transform response data to match frontend expectations
+      const transformedMessages = (response.data.messages || []).map(msg => ({
+        id: msg.id,
+        _id: msg.id, // Keep _id for backwards compatibility with key prop
+        body: msg.body,
+        senderId: msg.sender_id,
+        receiverId: msg.receiver_id,
+        createdAt: msg.created_at,
+        isRead: msg.is_read
+      }));
       // Update local feed with retrieved list records.
-      setMessages(response.data); // Reset messages array.
+      setMessages(transformedMessages); // Reset messages array.
       // Clear message typing box content.
       setNewMessage(''); // Empty input field value.
       // If this was a new message composition, close the composer and refresh threads.
@@ -130,8 +164,22 @@ const HRMessages = () => {
         // Clear selected student.
         setSelectedStudent(null); // Clear selection.
         // Refresh threads list to include new conversation.
-        const threadsResponse = await api.get('/messages/threads'); // Fetch threads.
-        setThreads(threadsResponse.data); // Update threads.
+        const threadsResponse = await api.get('/messages-threads'); // Fetch threads.
+        // Transform response data to match frontend expectations
+        const transformedThreads = (threadsResponse.data.threads || []).map(thread => ({
+          otherUserId: thread.user.id,
+          fullName: thread.user.full_name,
+          email: thread.user.email,
+          role: thread.user.role,
+          lastMessageBody: thread.lastMessage.body,
+          lastMessageTime: thread.lastMessage.created_at,
+          unreadCount: thread.unreadCount,
+          lastMessage: {
+            body: thread.lastMessage.body,
+            createdAt: thread.lastMessage.created_at
+          }
+        }));
+        setThreads(transformedThreads); // Update threads with transformed data.
       }
     } catch (err) {
       // Apply helpful descriptive message text onto local error states.
@@ -166,23 +214,29 @@ const HRMessages = () => {
       // Wrap fetch in try-catch.
       try {
         // Fetch all students from backend (HR can see all applications).
-        const studentsResponse = await api.get('/applications'); // Execute HTTP call.
+        const studentsResponse = await api.get('/applications-list'); // Execute HTTP call.
         const students = studentsResponse.data || [];
         
         // Fetch all users to get college managers - NOTE: returns {users: [...]}
-        const usersResponse = await api.get('/users/all'); // Get all users
+        const usersResponse = await api.get('/users-all'); // Get all users
         const allUsers = usersResponse.data?.users || []; // Access the 'users' property
         const collegeManagers = allUsers.filter(user => user.role === 'college_manager');
         
         // Combine students and college managers into recipients list
         const recipients = [
-          ...students.map(student => ({
-            id: student.id || student._id,
-            userId: student.userId?.id || student.userId,
-            fullName: student.userId?.fullName || student.fullName || 'Unknown Student',
-            type: 'student',
-            label: `${student.userId?.fullName || student.fullName || 'Unknown Student'} (Student)`
-          })),
+          ...students.map(student => {
+            // Handle both snake_case (from edge function) and camelCase (legacy) formats
+            const studentName = student.userId?.full_name || student.userId?.fullName || 'Unknown Student';
+            const studentUserId = student.userId?.id || student.userId;
+            
+            return {
+              id: student.id || student._id,
+              userId: studentUserId,
+              fullName: studentName,
+              type: 'student',
+              label: `${studentName} (Student)`
+            };
+          }),
           ...collegeManagers.map(manager => ({
             id: manager.id || manager._id,
             userId: manager.id,

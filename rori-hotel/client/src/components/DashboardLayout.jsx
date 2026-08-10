@@ -37,8 +37,8 @@ const DashboardLayout = ({ children, role, pageTitle }) => {
   // Fetch notifications
   const fetchNotifications = async () => {
     try {
-      const response = await api.get('/notifications');
-      setNotifications(response.data);
+      const response = await api.get('/notifications-my');
+      setNotifications(response.data.notifications); // Response format is {notifications: [...]}
     } catch (err) {
       console.error('Failed to load notifications list:', err);
     }
@@ -69,7 +69,7 @@ const DashboardLayout = ({ children, role, pageTitle }) => {
 
   const handleMarkAllRead = async () => {
     try {
-      await api.post('/notifications/mark-all-read');
+      await api.post('/notifications-mark-all-read');
       setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
     } catch (err) {
       console.error('Failed to mark all read:', err);
@@ -79,7 +79,8 @@ const DashboardLayout = ({ children, role, pageTitle }) => {
   const handleNotificationClick = async (notif) => { // Define async function to handle notification clicks.
     try { // Start error handling block.
       if (!notif.isRead) { // Check if notification is unread.
-        await api.put(`/notifications/${notif._id}/read`); // Mark notification as read via API call.
+       await api.put(`/notifications-mark-read/${notif._id}/read`);
+ // Mark notification as read via API call.
         setNotifications(prev => prev.map(n => n._id === notif._id ? { ...n, isRead: true } : n)); // Update local state.
       } // Close unread check.
       setShowNotifications(false); // Close the notifications dropdown panel.

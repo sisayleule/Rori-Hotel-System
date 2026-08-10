@@ -14,10 +14,28 @@ const CollegeManagerMessages = () => {
 
   const bottomRef = useRef(null);
 
-  // Fetch messages from HR thread
-  const fetchMessages = async () => {
+  // Fetch HR user ID and messages
+  const fetchHRAndMessages = async () => {
     try {
-      const responseData = await api.get('/messages/thread/hr');
+      // Get HR user ID from dedicated endpoint
+      const hrResponse = await api.get('/get-hr-user');
+      const hrId = hrResponse.data.hrUserId;
+      setHrUserId(hrId);
+      
+      // Now fetch the messages
+      const messagesResponse = await api.get(`/messages-thread/${hrId}`);
+      setMessages(messagesResponse.data.messages);
+      
+    } catch (err) {
+      console.error('Failed to load messages:', err);
+      setError('Could not load messages. Please refresh the page.');
+    }
+  };
+
+  // Fetch messages from HR thread
+  const fetchMessages = async (hrId) => {
+    try {
+      const responseData = await api.get(`/messages-thread/${hrId}`);
       setMessages(responseData.data.messages);
     } catch (err) {
       console.warn('Silent messages polling failed:', err);
@@ -28,9 +46,7 @@ const CollegeManagerMessages = () => {
   useEffect(() => {
     const initialize = async () => {
       try {
-        const responseData = await api.get('/messages/thread/hr');
-        setHrUserId(responseData.data.hrUserId);
-        setMessages(responseData.data.messages);
+        await fetchHRAndMessages();
       } catch (err) {
         console.error('Failed to load messages:', err);
         setError('Could not load messages. Please refresh the page.');
@@ -51,14 +67,16 @@ const CollegeManagerMessages = () => {
 
   // Poll for new messages every 15 seconds
   useEffect(() => {
+    if (!hrUserId) return;
+    
     const pollIntervalId = setInterval(() => {
-      fetchMessages();
+      fetchMessages(hrUserId);
     }, 15000);
 
     return () => {
       clearInterval(pollIntervalId);
     };
-  }, []);
+  }, [hrUserId]);
 
   // Send message handler
   const handleSend = async (e) => {
@@ -73,12 +91,12 @@ const CollegeManagerMessages = () => {
     setSending(true);
 
     try {
-      await api.post('/messages', {
-        receiverId: hrUserId,
-        body: newMessage.trim()
+      await api.post('/messages-send', {
+        receiver_id: hrUserId,
+        content: newMessage.trim()
       });
       setNewMessage('');
-      await fetchMessages();
+      await fetchMessages(hrUserId);
     } catch (err) {
       console.error('Failed to send message:', err);
       setError('Failed to send message. Please try again.');
@@ -143,11 +161,11 @@ const CollegeManagerMessages = () => {
             ) : (
               // Map messages
               messages.map((message) => {
-                const isFromHR = message.senderId === hrUserId;
+                const isFromHR = message.sender_id === hrUserId;
                 
                 return (
                   <div
-                    key={message._id}
+                    key={message.id}
                     className={`flex ${isFromHR ? 'justify-start' : 'justify-end'} w-full`}
                   >
                     
@@ -171,7 +189,7 @@ const CollegeManagerMessages = () => {
                           isFromHR ? 'text-gray-400' : 'text-[#12110e]/50'
                         }`}
                       >
-                        {new Date(message.createdAt).toLocaleTimeString([], {
+                        {new Date(message.created_at).toLocaleTimeString([], {
                           hour: '2-digit',
                           minute: '2-digit'
                         })}

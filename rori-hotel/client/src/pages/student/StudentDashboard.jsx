@@ -22,7 +22,7 @@ const StudentDashboard = () => {
       // Implement safety try catch blocks to contain network failures gracefully.
       try {
         // Send a GET request to students me endpoint which uses Auth token to identify the caller.
-        const responseData = await api.get('/students/me'); // Fire Axios API call.
+        const responseData = await api.get('/students-me'); // Fire Axios API call.
         // Save retrieved payload profile properties into the student reactive state.
         setStudent(responseData.data); // Update profile values in real time.
       } catch (err) {

@@ -124,7 +124,7 @@ const HRApplicationDetail = () => { // Begin functional component declaration.
   useEffect(() => { // Start page bootstrapping reactions.
     const fetchStudent = async () => { // Declare an asynchronous data loader function.
       try { // Start error trapping context.
-        const response = await api.get(`/applications/${studentId}`); // Send GET to /applications/ followed by studentId.
+        const response = await api.get(`/applications-detail/${studentId}`); // Send GET to /applications/ followed by studentId.
         setStudent(response.data); // Load returned student registry profiles inside component state.
         if (response.data) { // Ensure safe returned payload exists.
           setStartDate(response.data.startDate || ''); // Hydrate state start values if previously saved.
@@ -192,7 +192,7 @@ const HRApplicationDetail = () => { // Begin functional component declaration.
       } // End duplicate check.
 
       // Send approval request with rotation order and current department set to first in rotation.
-      await api.put(`/applications/${studentId}/approve`, { // Send PUT request to approve endpoints node.
+      await api.put(`/applications-approve/${studentId}`, { // Send PUT request to approve endpoints node.
         startDate: startDate, // Send selected training start dates body value.
         endDate: endDate, // Send selected training ending dates body value.
         departmentRotationOrder: rotationArray, // Send array of 4 departments in rotation order from dept1 to dept4.
@@ -231,7 +231,7 @@ const HRApplicationDetail = () => { // Begin functional component declaration.
       } // End completion check.
 
       // Send PUT request to move student to next department in rotation.
-      const response = await api.put(`/applications/${studentId}/next-department`); // Send PUT request to next-department endpoint.
+      const response = await api.put(`/applications-next-department/${studentId}`); // Send PUT request to next-department endpoint.
       
       setActionSuccess('student moved to next department successfully. Notification sent to student.'); // Update UI text with success message.
       // Update local student state with new current department and updated completed departments array.
@@ -264,7 +264,7 @@ const HRApplicationDetail = () => { // Begin functional component declaration.
         return; // Halt executions.
       } // End check.
 
-      await api.put(`/applications/${studentId}/reject`, { // Send PUT request to reject endpoints node.
+      await api.put(`/applications-reject/${studentId}`, { // Send PUT request to reject endpoints node.
         rejectionNote: rejectionNote.trim() // Pass comments inside body block payload.
       }); // Finish API query execution.
 
@@ -868,7 +868,7 @@ const HRApplicationDetail = () => { // Begin functional component declaration.
                   <button
                     onClick={async () => {
                       try {
-                        const res = await api.put(`/applications/${student._id}/toggle-grading`);
+                        const res = await api.put(`/applications-toggle-grading/${student._id}`);
                         setStudent({ ...student, isApprovedForGrading: res.data.student.isApprovedForGrading });
                         setActionSuccess(`Supervisor grading status updated to: ${res.data.student.isApprovedForGrading ? 'Authorized' : 'Locked'}`);
                       } catch (err) {

@@ -30,18 +30,23 @@ const NotificationBell = () => { // Define functional component.
   // Define an async function that fetches notifications and unread count from the backend API.
   const fetchNotifications = async () => { // Create async function for API calls.
     try { // Start error handling block.
-      // Send GET request to /notifications endpoint to retrieve user's recent notifications.
-      const notificationsResponse = await api.get('/notifications'); // Fetch notifications array.
+      console.log('[NotificationBell] Fetching notifications from:', '/notifications-my');
+      // Send GET request to /notifications-my endpoint to retrieve user's recent notifications.
+      const notificationsResponse = await api.get('/notifications-my'); // Fetch notifications array.
+      console.log('[NotificationBell] Notifications response:', notificationsResponse.data);
       // Update the notifications state with the array of notification objects from response data.
-      setNotifications(notificationsResponse.data); // Set notifications state.
+      setNotifications(notificationsResponse.data.notifications); // Set notifications state (response has {notifications: [...]} format).
       
-      // Send GET request to /notifications/unread-count endpoint to get the count of unread notifications.
-      const unreadResponse = await api.get('/notifications/unread-count'); // Fetch unread count.
+      console.log('[NotificationBell] Fetching unread count from:', '/notifications-unread-count');
+      // Send GET request to /notifications-unread-count endpoint to get the count of unread notifications.
+      const unreadResponse = await api.get('/notifications-unread-count'); // Fetch unread count.
+      console.log('[NotificationBell] Unread count response:', unreadResponse.data);
       // Update the unreadCount state with the count number from response data.
       setUnreadCount(unreadResponse.data.count); // Set unread count state.
     } catch (error) { // Catch any API request errors.
-      // Log the error to console silently without displaying error message to user.
-      console.error('Error fetching notifications:', error); // Log error for debugging.
+      // Log the error to console with details for debugging.
+      console.error('[NotificationBell] Error fetching notifications:', error); // Log error for debugging.
+      console.error('[NotificationBell] Error details:', error.response); // Log response details
     } finally { // Execute regardless of success or failure.
       // Set loading to false to hide loading indicator after fetch completes.
       setLoading(false); // Disable loading state.
@@ -88,7 +93,7 @@ const NotificationBell = () => { // Define functional component.
   const handleMarkAllRead = async () => { // Create async function.
     try { // Start error handling block.
       // Send PUT request to backend to update all unread notifications to read status.
-      await api.put('/notifications/mark-all-read'); // Call mark all read endpoint.
+      await api.put('/notifications-mark-all-read'); // Call mark all read endpoint.
       // Refresh the notifications list by fetching updated data from backend.
       await fetchNotifications(); // Reload notifications with updated read status.
     } catch (error) { // Catch any API errors.
@@ -99,11 +104,13 @@ const NotificationBell = () => { // Define functional component.
   
   // Define async function that handles clicking on a notification to mark it as read and navigate to its link.
   const handleClickNotification = async (notification) => { // Accept notification object parameter.
+    console.log('[NotificationBell] Notification clicked:', notification);
     try { // Start error handling block.
       // If the notification is currently unread, send PUT request to mark it as read in the database.
       if (!notification.isRead) { // Check if notification is unread.
+        console.log('[NotificationBell] Marking notification as read:', notification._id);
         // Send PUT request with notification ID to update isRead field to true.
-        await api.put(`/notifications/${notification._id}/read`); // Mark single notification as read.
+        await api.put(`/notifications-mark-read/${notification._id}/read`); // Mark single notification as read.
         
         // Update the local notifications state to reflect the read status without refetching all data.
         setNotifications(prevNotifications => // Update state with function.
@@ -118,14 +125,18 @@ const NotificationBell = () => { // Define functional component.
       
       // If the notification has a link property, navigate to that destination URL.
       if (notification.link) { // Check if link exists.
+        console.log('[NotificationBell] Navigating to:', notification.link);
         navigate(notification.link); // Navigate to notification destination.
-      } // Close link check.
+      } else {
+        console.warn('[NotificationBell] Notification has no link property:', notification);
+      }
       
       // Close the dropdown panel after clicking the notification.
       setIsOpen(false); // Hide dropdown.
     } catch (error) { // Catch any errors.
-      // Log error silently to console without disrupting user experience.
-      console.error('Error handling notification click:', error); // Log error.
+      // Log error with details for debugging.
+      console.error('[NotificationBell] Error handling notification click:', error); // Log error.
+      console.error('[NotificationBell] Error response:', error.response); // Log response details
     } // Close try-catch block.
   }; // Close handleClickNotification function.
   

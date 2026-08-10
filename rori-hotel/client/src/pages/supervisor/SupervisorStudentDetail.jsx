@@ -34,7 +34,7 @@ const SupervisorStudentDetail = () => {
       try {
         setLoading(true);
         setError('');
-        const response = await api.get(`/scores/my-students/${studentId}`);
+        const response = await api.get(`/scores-my-students-detail/${studentId}`);
         setStudent(response.data.student);
         setScoreSubmitted(response.data.scoreSubmitted);
         setExistingScore(response.data.existingScore);
@@ -96,7 +96,7 @@ const SupervisorStudentDetail = () => {
       setActionError('');
       setSubmitting(true);
       
-      await api.post('/scores', {
+      await api.post('/scores-submit', {
         studentId: studentId,
         score: overallScore,
         technicalSkills: tech,

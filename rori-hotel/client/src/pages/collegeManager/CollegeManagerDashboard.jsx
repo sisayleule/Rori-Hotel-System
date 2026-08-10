@@ -17,7 +17,7 @@ const CollegeManagerDashboard = () => {
       try {
         setLoading(true);
         setError('');
-        const response = await api.get('/college-manager/statistics');
+        const response = await api.get('/college-manager-statistics');
         setStats(response.data);
       } catch (err) {
         console.error('Error fetching statistics:', err);

@@ -16,7 +16,7 @@ const Login = () => { // Construct the main stateless functional component decla
     setLoading(true); // Fire up the waiting state variable by mapping loading to boolean true flags.
     setError(''); // Clear any stale residual error logs cached inside the reactive state.
     try { // Deploy defensive try catch wrapper block to intercept remote network transaction issues.
-      const response = await api.post('/auth/login', { email, password }); // Dispatch secure axios POST transfer protocol to login endpoints.
+      const response = await api.post('/auth-login', { email, password }); // Dispatch secure axios POST transfer protocol to login endpoints.
       const data = response.data; // Retrieve database query execution outputs from Axios transmission packages.
       // Pass ALL user fields to login function including photoLocked and notifications for Settings feature support.
       login(data.token, { 

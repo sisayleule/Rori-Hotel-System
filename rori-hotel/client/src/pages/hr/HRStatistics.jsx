@@ -31,10 +31,10 @@ const HRStatistics = () => { // Begin component definitions block.
         setError(''); // Reset error traces to default.
         // Use Promise.all to fetch all 4 statistics endpoints simultaneously.
         const [overviewRes, scoresRes, monthlyRes, topRes] = await Promise.all([ // Destructure results array.
-          api.get('/statistics/overview'), // Request dashboard overview calculations index.
-          api.get('/statistics/scores'), // Request department score averages ratings array.
-          api.get('/statistics/monthly'), // Request chronological registration timelines statistics.
-          api.get('/statistics/top-students') // Request top performers leaderboard data.
+          api.get('/statistics-overview'), // Request dashboard overview calculations index.
+          api.get('/statistics-scores'), // Request department score averages ratings array.
+          api.get('/statistics-monthly'), // Request chronological registration timelines statistics.
+          api.get('/statistics-top-students') // Request top performers leaderboard data.
         ]); // End Promise.all request execution.
         setOverview(overviewRes.data); // Set overview state to the first response data.
         setDepartmentScores(scoresRes.data); // Set departmentScores to the second response data.
